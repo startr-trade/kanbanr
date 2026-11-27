@@ -16,6 +16,7 @@ import { parseOpen, useOpenRows, useUrlState, writeOpen } from "../ui/urlState";
 import { LaneGroups } from "./board/LaneGroups";
 import { LaneHeader } from "./board/LaneHeader";
 import "./board/board.css";
+import { usePageTitle } from "../usePageTitle";
 
 const SORTS: { value: SortKey; label: string }[] = [
   { value: "close", label: "Closest to next stage" },
@@ -130,6 +131,7 @@ export function BoardView(p: {
 
 export default function BoardPage() {
   const { project = "" } = useParams();
+  usePageTitle("Board");
   const location = useLocation();
   const navigate = useNavigate();
   // The compact index has every card, the config and the sprints; never the whole board (DEF-081).

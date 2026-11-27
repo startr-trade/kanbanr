@@ -13,6 +13,7 @@ import { EVIDENCE, ITEM_FILTERS, itemsCsvName, itemsFilter, type ItemFilterState
 import { to } from "../overviewLinks";
 import type { CompactIndex, ItemRow } from "../types";
 import "./ItemsPage.css";
+import { usePageTitle } from "../usePageTitle";
 
 /** What the evidence filter's values say. */
 const EVIDENCE_LABEL: Record<(typeof EVIDENCE)[number], string> = {
@@ -26,6 +27,7 @@ const EVIDENCE_LABEL: Record<(typeof EVIDENCE)[number], string> = {
 
 export default function ItemsPage() {
   const { project = "" } = useParams();
+  usePageTitle("Items");
   const { search } = useLocation();
   const index = useQuery<CompactIndex>(project, urls.index(project), TAGS.index);
   const items = useQuery<ItemRow[]>(project, urls.items(project, itemsFilter(search)), TAGS.items);

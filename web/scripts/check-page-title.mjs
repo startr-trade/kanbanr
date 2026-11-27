@@ -8,7 +8,7 @@
 //
 // Usage: npm run check:page-title
 import { existsSync, readFileSync } from "node:fs";
-import { MAX_PART, pageTitle } from "../src/pageTitle.ts";
+import { MAX_PART, docTitle, pageTitle } from "../src/pageTitle.ts";
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -29,6 +29,12 @@ eq(`${r1} (page)`, pageTitle(["Review"], "katalogr"), "Review · katalogr — ka
 eq(`${r1} (state on the board)`, pageTitle(["In Progress", "Board"], "kanbanr"), "In Progress · Board · kanbanr — kanbanr");
 eq(`${r1} (no project)`, pageTitle(["Portfolio"]), "Portfolio — kanbanr");
 eq(`${r1} (nothing)`, pageTitle([]), "kanbanr");
+
+// R-1: a doc is named by its front matter's title, else its first heading, else its file name.
+eq(`${r1} (doc front matter)`, docTitle("---\ntitle: The monitor\nitems: [FTR-1]\n---\n# Other\n", "design/components/monitor.md"), "The monitor");
+eq(`${r1} (doc heading)`, docTitle("Intro line\n\n# Data flow\n\ntext", "design/data-flow.md"), "Data flow");
+eq(`${r1} (doc file name)`, docTitle("no heading here", "notes/today.md"), "today.md");
+eq(`${r1} (doc not loaded)`, docTitle(undefined, "notes/today.md"), "today.md");
 
 // R-3: empty parts leave no separator; a long name is cut at a word boundary with "…".
 const r3 = "web::page_title_drops_empty_parts_and_cuts_long_names";

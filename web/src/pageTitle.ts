@@ -32,3 +32,17 @@ export function pageTitle(parts: ReadonlyArray<string | null | undefined>, proje
   if (where !== "") shown.push(where);
   return shown.length === 0 ? PRODUCT : `${shown.join(" · ")} — ${PRODUCT}`;
 }
+
+/**
+ * A doc's name for its title: the front matter's `title:`, else its first `# ` heading, else its
+ * file name. Read from the text the page already loaded; null text gives the file name.
+ */
+export function docTitle(text: string | null | undefined, path: string): string {
+  const file = path.replace(/\/+$/, "").split("/").pop() ?? "";
+  if (!text) return file;
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  const named = front && /^title:\s*["']?(.+?)["']?\s*$/m.exec(front[1]);
+  if (named) return named[1];
+  const heading = /^#\s+(.+?)\s*#*\s*$/m.exec(front ? text.slice(front[0].length) : text);
+  return heading ? heading[1] : file;
+}

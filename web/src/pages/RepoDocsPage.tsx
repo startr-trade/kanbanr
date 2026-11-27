@@ -6,6 +6,7 @@ import { ErrorBox, Loading, LiveDot } from "../components/bits";
 import { PositionPicker, usePick } from "../components/PositionPicker";
 import { positionLine, repoDocHref } from "../position";
 import type { PickView, RepoTree } from "../types";
+import { usePageTitle } from "../usePageTitle";
 
 /**
  * The repository's docs under `docs/` at the position picked (FTR-004). They are read from git or
@@ -14,6 +15,7 @@ import type { PickView, RepoTree } from "../types";
  */
 export default function RepoDocsPage() {
   const project = useParams().project ?? "";
+  usePageTitle("Repository docs");
   const pick = usePick();
   const tree = useQuery<RepoTree>(project, urls.repoDocs(project, pick), TAGS.repoDocs, () =>
     api.getRepoTree(project, pick),

@@ -16,6 +16,7 @@ import { ago } from "../driftAge";
 import { to } from "../overviewLinks";
 import type { CompactIndex, DriftLatest, GoalFacts, Overview, Recent } from "../types";
 import "./OverviewPage.css";
+import { usePageTitle } from "../usePageTitle";
 
 /** The most action cards Needs you shows; past it, the last card opens the drawer. */
 const MAX_CARDS = 5;
@@ -27,6 +28,7 @@ const toneOf = (t: string): Tone => (TONES.includes(t as Tone) ? (t as Tone) : "
 
 export default function OverviewPage() {
   const { project = "" } = useParams();
+  usePageTitle("Overview");
   const overview = useQuery<Overview>(project, urls.overview(project), TAGS.overview);
   const drift = useQuery<DriftLatest>(project, urls.driftLatest(project, false), TAGS.driftLatest);
   const index = useQuery<CompactIndex>(project, urls.index(project), TAGS.index);

@@ -8,6 +8,7 @@ import { conditionText } from "../types";
 import type { Gate, GitDoctorIssue, GitModelView, Guards, ProcessStatus, ProjectConfig, Release, Sprint } from "../types";
 import { cadenceSection, doctorWarning, gitModelRows, guardRows, pathSections } from "../workflowSections";
 import type { CadenceSection, GuardRow, PathSection, Row, Tone } from "../workflowSections";
+import { usePageTitle } from "../usePageTitle";
 
 /**
  * Read-only Workflow view (FEAT-039, FEAT-117). The per-project config is the single source of
@@ -18,6 +19,7 @@ import type { CadenceSection, GuardRow, PathSection, Row, Tone } from "../workfl
  */
 export default function WorkflowPage() {
   const { project = "" } = useParams();
+  usePageTitle("Workflow");
   // The configuration alone, never the whole board (DEF-081).
   const { data: config, error, loading } = useQuery<ProjectConfig>(project, urls.config(project), TAGS.config);
   const diagram = useQuery<string>(project, urls.workflowDiagram(project), TAGS.workflowDiagram, () =>

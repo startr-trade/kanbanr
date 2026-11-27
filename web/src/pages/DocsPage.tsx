@@ -5,6 +5,7 @@ import { ErrorBox, Loading, LiveDot } from "../components/bits";
 import { PositionPicker, usePick } from "../components/PositionPicker";
 import { repoDocsHref } from "../position";
 import type { DocFolder, PickView } from "../types";
+import { usePageTitle } from "../usePageTitle";
 
 function findFolder(root: DocFolder, path: string): DocFolder | null {
   if (path === "" || path === root.path) return root;
@@ -22,6 +23,7 @@ export default function DocsPage() {
   const params = useParams();
   const project = params.project ?? "";
   const folderPath = (params["*"] ?? "").replace(/\/$/, "");
+  usePageTitle(folderPath, "Docs");
   // The doc tree through the shared cache, re-read only when a doc changes (DEF-081).
   const tree = useQuery<DocFolder>(project, urls.docTree(project), TAGS.docTree);
   // The position the repository's docs are read at (FTR-004); the board's docs have one version.

@@ -23,6 +23,7 @@ import { catalogRowHref, viewsChanged } from "../systemBaselineView";
 import { releaseLine } from "../releaseLine";
 import { currentCode } from "../aliases";
 import { byAgentText, liveScopes, scopeBanner, scopeRows } from "../agentScopes";
+import { usePageTitle } from "../usePageTitle";
 
 /** Dedicated page for one feature (epic): Specification + a tile per todo-list (newest first). */
 export default function FeaturePage() {
@@ -34,6 +35,7 @@ export default function FeaturePage() {
     urls.feature(project, code),
     TAGS.feature(code),
   );
+  usePageTitle(feature?.title ? `${code} ${feature.title}` : code);
   const index = useQuery<CompactIndex>(project, urls.index(project), TAGS.index);
   // The boards a server shows, to mark a dependency held on another board (FTR-040 R-5).
   const boards = useAsync(() => api.getBoards(), []).data ?? [];

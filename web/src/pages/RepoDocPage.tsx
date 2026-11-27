@@ -8,6 +8,8 @@ import { PositionPicker, usePick } from "../components/PositionPicker";
 import { startsWithH1 } from "./DocPage";
 import { missingLine, positionLine, repoDocsHref } from "../position";
 import type { PickView, RepoDoc } from "../types";
+import { usePageTitle } from "../usePageTitle";
+import { docTitle } from "../pageTitle";
 
 /** `src` resolved against the doc's folder, so `diagram.png` beside `docs/guide/x.md` is `docs/guide/diagram.png`. */
 function beside(dir: string, src: string): string {
@@ -32,6 +34,7 @@ export default function RepoDocPage() {
   const doc = useQuery<RepoDoc>(project, urls.repoDoc(project, path, pick), TAGS.repoDocs, () =>
     api.getRepoDoc(project, path, pick),
   );
+  usePageTitle(docTitle(doc.data?.text, path), "Repository docs");
   const picks = useQuery<PickView[]>(project, urls.positions(project), TAGS.positions);
   return <RepoDocBody project={project} path={path} pick={pick} doc={doc} picks={picks.data} />;
 }

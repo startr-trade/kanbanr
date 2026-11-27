@@ -4,6 +4,7 @@ import { TAGS, urls } from "../data/urls";
 import { ErrorBox, Loading, LiveDot, TaskBadge, progress } from "../components/bits";
 import { featureProgress, listsNewestFirst, listFullyCompleted } from "../types";
 import type { Feature } from "../types";
+import { usePageTitle } from "../usePageTitle";
 
 /**
  * A single feature status, grouped by feature item. Under each feature it shows only the
@@ -11,6 +12,7 @@ import type { Feature } from "../types";
  */
 export default function StatusPage() {
   const { project = "", state = "" } = useParams();
+  usePageTitle(state, "Board");
   // Only this status's items, without specifications: the status slice (DEF-081).
   const { data, error, loading } = useQuery<Feature[]>(
     project,

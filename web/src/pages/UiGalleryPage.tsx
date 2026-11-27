@@ -49,6 +49,7 @@ import {
   TONES,
   matrixCell,
 } from "../ui/fixtures.ts";
+import { usePageTitle } from "../usePageTitle";
 
 type Theme = "dark" | "light";
 
@@ -272,6 +273,7 @@ function Kit(p: { theme: Theme }) {
 }
 
 export default function UiGalleryPage(): JSX.Element {
+  usePageTitle("UI kit");
   const current = useCurrentTheme();
   const other: Theme = current === "dark" ? "light" : "dark";
   return (

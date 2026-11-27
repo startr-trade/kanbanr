@@ -21,6 +21,7 @@ import { ManualEvidence } from "./review/ManualEvidence";
 import { RecodeEvidence, planOf } from "./review/RecodeEvidence";
 import { SystemBaselineEvidence } from "./review/SystemBaselineEvidence";
 import { GROUP_KEY as SYSTEM_BASELINE_GROUP } from "../systemBaselineView";
+import { usePageTitle } from "../usePageTitle";
 
 /**
  * What to show once a verdict went through. A repeat of the latest verdict records nothing; the
@@ -61,6 +62,7 @@ function plannedText(version: string, code: string, planned: PlannedRelease): st
  */
 export default function ReviewPage() {
   const { project = "" } = useParams();
+  usePageTitle("Review");
   // What each decision came to once its call returned (DEF-090); any outcome hides its form.
   const [done, setDone] = useState<Record<string, Outcome>>({});
   const [busy, setBusy] = useState<string | null>(null);

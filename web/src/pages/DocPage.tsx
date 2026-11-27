@@ -7,6 +7,8 @@ import Markdown from "../components/Markdown";
 import { ErrorBox, Loading, LiveDot } from "../components/bits";
 import { BOARD_DOC_BANNER } from "../position";
 import type { DocFolder } from "../types";
+import { usePageTitle } from "../usePageTitle";
+import { docTitle } from "../pageTitle";
 
 /** Whether a doc's first heading is an h1 (`# Title`, or `Title` over `===`), outside code fences. */
 export function startsWithH1(source: string): boolean {
@@ -51,6 +53,7 @@ export default function DocPage() {
   const { data, error, loading } = useQuery<string>(project, urls.doc(project, path), TAGS.doc(path), () =>
     api.getDoc(project, path),
   );
+  usePageTitle(docTitle(data, path), "Docs");
   // Asked once per doc and project: a new function each render would ask katalogr again every time.
   const resolveViews = useCallback(() => api.getDocViews(project, path), [project, path]);
   const ownH1 = data !== null && startsWithH1(data);
