@@ -6,6 +6,8 @@ All notable changes to kanbanr are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-27
+
 ### Added
 
 - A project can take its decisions in the conversation: Claude asks with the board's tagged question, the person's answer makes a one-time pass through a Claude Code hook, and the verdict is recorded only with that pass, keeping the question and answer on the record (FTR-035).
@@ -119,6 +121,7 @@ All notable changes to kanbanr are documented here. The format follows
 ### Fixed
 
 - `kanbanr review --ui` serves the monitor built into the binary, not a `web/dist` found in the current folder; only `$KANBANR_UI_DIR` names another (DEF-120).
+- In conversation mode the person's own answer in the question dialog makes the pass again. Claude Code now fills the payload's `tool_input.answers` with the person's choice, so the answer hook can no longer tell it from one the agent set: a second hook, `kanbanr decisions asked`, now sees each tagged question before it is shown, refuses one the agent answered itself and marks the rest, and `kanbanr decisions heard` makes a pass only for a marked question. When it makes no pass for a tagged question it says why, in one line. Run `kanbanr hooks install` once, then start a new session; `kanbanr doctor` warns a project in conversation mode without the new hook, and the session summary offers the refresh when kanbanr registers a hook the settings lack (DEF-126).
 - No page scrolls sideways at 390 px: the top bar keeps one row, wide tables scroll inside their own frame, codes and status stay on one line and a title clamps at two lines with the full title on hover (FTR-047).
 - The Overview names each milestone with its code and progress, and item codes no longer wrap (FTR-048).
 - Review rows keep fixed columns and nothing is clipped (FTR-038).
@@ -1926,7 +1929,8 @@ reported against it.
 - Optional Docker image and a two-layer test story (Docker-less integration + a testcontainers
   packaging smoke).
 
-[Unreleased]: https://github.com/startr-trade/kanbanr/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/startr-trade/kanbanr/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/startr-trade/kanbanr/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/startr-trade/kanbanr/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/startr-trade/kanbanr/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/startr-trade/kanbanr/compare/v0.5.1...v0.6.0
