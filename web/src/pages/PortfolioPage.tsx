@@ -8,6 +8,7 @@ import { urls } from "../data/urls";
 import { Empty, ErrorState, LoadingState, Timeline } from "../ui";
 import { toTimeline } from "../planTabs";
 import type { BoardLane, Counts, Disposition, PortfolioPlan } from "../types";
+import { usePageTitle } from "../usePageTitle";
 
 /** The same page sizes the project board offers, and the same remembered choice. */
 const PAGE_SIZES = [10, 25, 50, 100];
@@ -19,6 +20,7 @@ export default function PortfolioPage() {
   // On a server showing several boards a global read answers one board: `?board=<name>`, else the
   // first (FTR-040 R-11). Nothing merges across boards.
   const boardName = useSearchParams()[0].get("board");
+  usePageTitle("Portfolio", boardName);
   // A portfolio lane holds EVERY project's work in that disposition, so it is the longest column
   // in the product — a "Not started" lane across several boards runs to hundreds of cards, and
   // the page became a scroll with no shape (FEAT-091). Paginated per lane, exactly as the project

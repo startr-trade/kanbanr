@@ -5,8 +5,10 @@ import { ErrorBox, Loading, LiveDot } from "../components/bits";
 import { homeTarget } from "../homeTarget";
 import { groupByBoard } from "../boards";
 import type { ProjectSummary } from "../types";
+import { usePageTitle } from "../usePageTitle";
 
 export default function HomePage() {
+  usePageTitle("Projects");
   const tick = useLiveTick(api.allEvents());
   const { data, error, loading } = useAsync(() => api.listProjects(), [tick]);
   const boardsRead = useAsync(() => api.getBoards(), [tick]);

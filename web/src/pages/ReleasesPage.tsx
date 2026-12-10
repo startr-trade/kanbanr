@@ -12,6 +12,7 @@ import type { ProjectConfig, Release, ReleasesSummary, Scope } from "../types";
 import { ReleaseRow } from "./releases/ReleaseRow";
 import type { ReleaseCtx } from "./releases/ReleaseBody";
 import { BaselineStageGates } from "./releases/BaselineStageGates";
+import { usePageTitle } from "../usePageTitle";
 
 /** The stages a release moves through when the project names none (FEAT-183). */
 const DEFAULT_STAGES = ["candidate", "test", "staging", "production"];
@@ -28,6 +29,7 @@ const DEFAULT_STAGES = ["candidate", "test", "staging", "production"];
  */
 export default function ReleasesPage() {
   const { project = "" } = useParams();
+  usePageTitle("Releases");
   const summary = useQuery<ReleasesSummary>(project, urls.releasesSummary(project), ["releases", "items"]);
   const config = useQuery<ProjectConfig>(project, urls.config(project), TAGS.config);
   const meta = useQuery<Meta>(null, urls.meta(), TAGS.meta, () => api.getMeta());

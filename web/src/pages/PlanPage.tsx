@@ -24,9 +24,11 @@ import { PlanningAction } from "../components/PlanningAction";
 import type { PlanningRequest } from "../types";
 import { PastRow } from "./plan/PastRow";
 import { FlowPanel } from "./plan/FlowPanel";
+import { usePageTitle } from "../usePageTitle";
 
 export default function PlanPage() {
   const { project = "" } = useParams();
+  usePageTitle("Plan");
   const summary = useQuery<PlanSummary>(project, urls.planSummary(project), TAGS.plan);
   if (!summary.data) {
     return (

@@ -14,6 +14,7 @@ import { LessonsSection } from "./charter/LessonsSection";
 import { RecentWins } from "./charter/RecentWins";
 import { WayTravelled } from "./charter/WayTravelled";
 import type { Charter, CharterProgress } from "../types";
+import { usePageTitle } from "../usePageTitle";
 
 /**
  * The project's charter (FEAT-046, FTR-076): why it exists, what it commits to, for whom, what it
@@ -24,6 +25,7 @@ import type { Charter, CharterProgress } from "../types";
  */
 export default function CharterPage() {
   const { project = "" } = useParams();
+  usePageTitle("Charter");
   const charter = useQuery<Charter>(project, urls.charter(project), TAGS.charter);
   const progress = useQuery<CharterProgress>(project, urls.charterProgress(project), TAGS.charterProgress);
   useScrollToHash(!!charter.data && !!progress.data);

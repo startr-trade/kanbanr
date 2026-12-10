@@ -4,9 +4,11 @@ import { TAGS, urls } from "../data/urls";
 import type { CompactIndex } from "../types";
 import { ErrorBox, Loading, LiveDot } from "../components/bits";
 import { newestFirst } from "../milestoneOrder";
+import { usePageTitle } from "../usePageTitle";
 
 export default function MilestonesPage() {
   const { project = "" } = useParams();
+  usePageTitle("Milestones");
   // Milestones and their item rows from the compact index, never the whole board (DEF-081).
   const { data, error, loading } = useQuery<CompactIndex>(project, urls.index(project), TAGS.index);
 

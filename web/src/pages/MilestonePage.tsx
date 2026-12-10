@@ -3,6 +3,7 @@ import { useQuery } from "../data/useQuery";
 import { TAGS, urls } from "../data/urls";
 import type { CompactIndex, Readiness } from "../types";
 import { ErrorBox, FeatureCard, Loading, LiveDot } from "../components/bits";
+import { usePageTitle } from "../usePageTitle";
 
 /** Milestone detail: the milestones it depends on, plus its feature items as tiles. */
 export default function MilestonePage() {
@@ -10,6 +11,8 @@ export default function MilestonePage() {
   // The milestone and its cards come from the compact index, never the whole board (DEF-081).
   const { data, error, loading } = useQuery<CompactIndex>(project, urls.index(project), TAGS.index);
   const readiness = useQuery<Readiness>(project, urls.readiness(project), TAGS.readiness);
+  const named = data?.milestones.find((m) => m.code === code)?.name;
+  usePageTitle(named ? `${code} ${named}` : code, "Milestones");
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;

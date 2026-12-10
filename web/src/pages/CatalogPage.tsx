@@ -13,6 +13,7 @@ import { Empty, ErrorState, LoadingState, Section } from "../ui";
 import { chips, factsLine, gapSentence, groupRows, hasCatalog, hasFacts, isOff, sourceHref, sourceText, type Chip } from "../catalogView";
 import { catalogChip } from "../systemBaselineView";
 import type { CatalogStatus, FactsOrEmpty, RowStatus, SystemBaselineReview, SystemBaselineState } from "../types";
+import { usePageTitle } from "../usePageTitle";
 
 /** The watcher's slices the catalog's status is derived from: the catalog, the facts and the docs. */
 const CATALOG_TAGS = ["catalog", "facts", "docs", "config"] as const;
@@ -20,6 +21,7 @@ const FACTS_TAGS = ["facts"] as const;
 
 export default function CatalogPage() {
   const { project = "" } = useParams();
+  usePageTitle("Catalog");
   const enc = encodeURIComponent(project);
   const catalog = useQuery<CatalogStatus>(project, apiUrl(`/projects/${enc}/catalog`), CATALOG_TAGS);
   const facts = useQuery<FactsOrEmpty>(project, apiUrl(`/projects/${enc}/facts`), FACTS_TAGS);

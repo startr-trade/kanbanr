@@ -18,12 +18,14 @@ import { PreparedPanel } from "../components/PreparedPanel";
 import { Empty, ErrorState, LoadingState, Section } from "../ui";
 import { adrHref, answerText, areaRows, history, revisionAsPrepared } from "../baseline";
 import type { BaselineArea, BaselineEntryView, BaselinePack, BaselineRevision, BaselineView, CompactIndex } from "../types";
+import { usePageTitle } from "../usePageTitle";
 
 /** The watcher's slices this page reads: the baseline and its packs, the charter, the items naming entries, the ADRs. */
 const BASELINE_TAGS = ["baseline", "charter", "items", "adrs"] as const;
 
 export default function BaselinePage() {
   const { project = "" } = useParams();
+  usePageTitle("Baseline");
   const baseline = useQuery<BaselineView>(project, apiUrl(`/projects/${encodeURIComponent(project)}/baseline`), BASELINE_TAGS);
   // ADR paths come from the compact index, never the whole board (DEF-081).
   const index = useQuery<CompactIndex>(project, urls.index(project), TAGS.index);
