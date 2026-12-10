@@ -277,6 +277,12 @@ following a link closes it. The area you are in is underlined, and the page you 
 in its menu. An area shows only once it has a page: Evidence has none yet, and
 **Releases** shows only on a project that works in releases.
 
+Each page names what it shows in the browser title, most specific first, then the project:
+"FEAT-012 Keep the basket for seven days · shop — kanbanr", "Review · shop — kanbanr",
+"The monitor · Docs · shop — kanbanr". A tab, a window and a history entry can so be told apart
+and found again. A long name is cut at a word with "…", and the title changes as soon as you
+follow a link, gaining the item's or the doc's name once it has loaded (DEF-131).
+
 ```mermaid
 flowchart LR
   Bar["Top bar — one item per area"]
