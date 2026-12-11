@@ -1463,6 +1463,78 @@ pub fn file_history(dir: &Path, rel: &str) -> Result<Vec<FileVersion>, HistoryEr
     file_history_walk(dir, rel)
 }
 
+/// One board commit, as a history read sees it (FTR-127): its sha, its commit time (RFC 3339,
+/// UTC), its subject line and its trailers (`Key: value` lines of the message's last paragraph).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct HistoryCommit {
+    pub sha: String,
+    pub at: String,
+    pub subject: String,
+    pub trailers: Vec<(String, String)>,
+}
+
+/// The trailers of a commit message: each `Key: value` line of its last paragraph, when the
+/// message has more than one paragraph.
+fn trailers_of(message: &str) -> Vec<(String, String)> {
+    let paragraphs: Vec<&str> = message
+        .trim()
+        .split("\n\n")
+        .filter(|p| !p.trim().is_empty())
+        .collect();
+    if paragraphs.len() < 2 {
+        return Vec::new();
+    }
+    paragraphs[paragraphs.len() - 1]
+        .lines()
+        .filter_map(|l| {
+            let (k, v) = l.split_once(": ")?;
+            let k = k.trim();
+            (!k.is_empty() && !k.contains(' ')).then(|| (k.to_string(), v.trim().to_string()))
+        })
+        .collect()
+}
+
+/// The commits reachable from the board's HEAD whose commit time lies between `from` and `to`
+/// (RFC 3339, both included), newest first (FTR-127). A time that does not parse bounds nothing.
+pub fn commits_between(
+    dir: &Path,
+    from: &str,
+    to: &str,
+) -> Result<Vec<HistoryCommit>, HistoryError> {
+    use time::OffsetDateTime;
+    use time::format_description::well_known::Rfc3339;
+    let bound = |s: &str| {
+        OffsetDateTime::parse(s.trim(), &Rfc3339)
+            .ok()
+            .map(|t| t.unix_timestamp())
+    };
+    let (lo, hi) = (bound(from), bound(to));
+    let repo = open_history(dir)?;
+    let err = history_err(&repo, dir);
+    let Some(walk) = history_walk(&repo, &err)? else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::new();
+    for item in walk {
+        let commit = walked_commit(&repo, item, &err)?;
+        let secs = commit.time().seconds();
+        if lo.is_some_and(|lo| secs < lo) || hi.is_some_and(|hi| secs > hi) {
+            continue;
+        }
+        let message = commit.message().unwrap_or_default();
+        out.push(HistoryCommit {
+            sha: commit.id().to_string(),
+            at: OffsetDateTime::from_unix_timestamp(secs)
+                .ok()
+                .and_then(|t| t.format(&Rfc3339).ok())
+                .unwrap_or_default(),
+            subject: message.lines().next().unwrap_or_default().to_string(),
+            trailers: trailers_of(message),
+        });
+    }
+    Ok(out)
+}
+
 /// [`file_history`] by walking every commit's tree: the answer for a history with merges, and the
 /// reference the shared walk is checked against (MNT-014).
 fn file_history_walk(dir: &Path, rel: &str) -> Result<Vec<FileVersion>, HistoryError> {

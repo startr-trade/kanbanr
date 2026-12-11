@@ -2124,6 +2124,34 @@ fn dispatch_routes(
         ("GET", ["projects", p, "releases", "summary"]) => {
             ser(&crate::releases::summary(store, p)?)
         }
+        // The release flow measures (FTR-127): the newest derivation of a release, its targets,
+        // the previous measured release and the checks that caught nothing lately.
+        ("GET", ["projects", p, "releases", version, "measures"]) => {
+            ser(&crate::measures::view(store, p, &percent_decode(version))?)
+        }
+        // Keep one derivation, as a new file never rewritten (FTR-127). The body is the
+        // derivation the CLI made from the raw folder; the folder itself never reaches the board.
+        ("POST", ["projects", p, "releases", version, "measures"]) => {
+            let run: crate::measures::MeasureRun = serde_json::from_value(b.clone())
+                .map_err(|e| CoreError::Unsupported(format!("a measures result: {e}")))?;
+            let version = percent_decode(version);
+            if run.version != version {
+                return Err(CoreError::Unsupported(format!(
+                    "the result is for {}, not {version}",
+                    run.version
+                )));
+            }
+            crate::measures::write(store, p, &run)?;
+            ser(&run)
+        }
+        // The measures config (FTR-127): how the pipeline is read, and the targets.
+        ("GET", ["projects", p, "measures", "config"]) => ser(&crate::measures::config(store, p)?),
+        ("PUT", ["projects", p, "measures", "config"]) => {
+            let cfg: crate::measures::MeasuresConfig = serde_json::from_value(b.clone())
+                .map_err(|e| CoreError::Unsupported(format!("a measures config: {e}")))?;
+            crate::measures::set_config(store, p, &cfg)?;
+            ser(&crate::measures::config(store, p)?)
+        }
         // One release's item table (FTR-041), with the daemon's repository for docs-folded.
         ("GET", ["projects", p, "releases", version, "items"]) => ser(
             &crate::releases::items_table_in(store, p, &percent_decode(version), repo)?,
@@ -4024,6 +4052,14 @@ pub fn commit_message(method: &str, path: &str, body: Option<&Value>) -> String 
         ["projects", _p, "config", "commit-gates"] => "set the commit gates".into(),
         ["projects", _p, "config", "tag-gate"] => "set the tag gate".into(),
         ["projects", _p, "config", "gate-docs"] => "set the documentation paths".into(),
+        ["projects", _p, "releases", v, "measures"] => format!(
+            "measures: {} derived from {} records",
+            percent_decode(v),
+            body.and_then(|b| b.get("records"))
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len)
+        ),
+        ["projects", _p, "measures", "config"] => "measures: config set".into(),
         ["projects", _p, "releases", v, "patch-from-tag"] => format!(
             "start a patch release from the failed tag of {}",
             percent_decode(v)

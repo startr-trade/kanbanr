@@ -371,6 +371,10 @@ jobs:
       # Every monitor page names what it shows in the browser title (DEF-131).
       - name: Every monitor page names what it shows in its title
         run: npm run check:page-title
+      # A release row's Measures section puts O2 first and marks each outcome against its target
+      # (FTR-127).
+      - name: A release's measures put the fix-loop touches first, against their targets
+        run: npm run check:release-measures
       # A release button names the release and the stage, and a direct press asks before it acts
       # (DEF-034).
       - name: A release button names the release and asks first

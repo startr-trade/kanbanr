@@ -24,6 +24,8 @@ time.workspace = true
 ureq = { version = "2", default-features = false, features = ["json"] }
 # SHA-256 for a position's dirty part and a view ID (SPK-001); already in the lockfile through other crates.
 sha2 = "0.10"
+# The measures config's job and step patterns (FTR-127); already in the lockfile through the CLI.
+regex = "1"
 # Git-backed data folder (shared by the server and the CLI's local mode). vendored-libgit2 +
 # vendored-openssl compile the C deps from source and link them statically, so neither the build
 # host nor the runtime needs git/libgit2 installed.

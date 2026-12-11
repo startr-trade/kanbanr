@@ -1058,6 +1058,32 @@
         },
         "type": "object"
       },
+      "BuildCount": {
+        "description": "How many times one (unit, target, profile) key was built.",
+        "properties": {
+          "count": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "target",
+          "profile",
+          "count"
+        ],
+        "type": "object"
+      },
       "BurndownDay": {
         "description": "One day of a burndown: what was still to do at the end of it.",
         "properties": {
@@ -1580,6 +1606,30 @@
             "type": "string"
           }
         ]
+      },
+      "CheckCount": {
+        "description": "One check: how many times it ran in the window and how many times it failed.",
+        "properties": {
+          "caught": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "check": {
+            "type": "string"
+          },
+          "runs": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "check",
+          "runs",
+          "caught"
+        ],
+        "type": "object"
       },
       "CheckFamily": {
         "description": "The family a stage's check belongs to, for the Board's five-step stepper (FTR-078).",
@@ -2870,6 +2920,31 @@
         ],
         "type": "object"
       },
+      "Escape": {
+        "description": "A test a hosted job failed, with its OS class and the tier that caught it.",
+        "properties": {
+          "os": {
+            "type": "string"
+          },
+          "run": {
+            "type": "string"
+          },
+          "test": {
+            "type": "string"
+          },
+          "tier": {
+            "description": "`main`, `pull-request`, `tag` or `branch`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "test",
+          "os",
+          "tier",
+          "run"
+        ],
+        "type": "object"
+      },
       "EstimateUnit": {
         "enum": [
           "days",
@@ -3446,6 +3521,42 @@
           "code",
           "at",
           "goals"
+        ],
+        "type": "object"
+      },
+      "FixLoop": {
+        "description": "One fix loop: a check's first red to its next green, with the touches inside it.",
+        "properties": {
+          "check": {
+            "type": "string"
+          },
+          "closed_at": {
+            "description": "Empty while the loop is open.",
+            "type": "string"
+          },
+          "length_s": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opened_at": {
+            "type": "string"
+          },
+          "overrides": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "touches": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "check",
+          "opened_at",
+          "touches",
+          "overrides"
         ],
         "type": "object"
       },
@@ -5436,6 +5547,134 @@
         ],
         "type": "object"
       },
+      "MeasureRun": {
+        "additionalProperties": true,
+        "description": "One derivation, as kept in `measures/<version>/<YYYYMMDDTHHMMSSZ>.yaml`.",
+        "properties": {
+          "builds": {
+            "items": {
+              "$ref": "#/components/schemas/BuildCount"
+            },
+            "type": "array"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckCount"
+            },
+            "type": "array"
+          },
+          "derived_at": {
+            "default": "",
+            "description": "RFC 3339, UTC.",
+            "type": "string"
+          },
+          "escapes": {
+            "items": {
+              "$ref": "#/components/schemas/Escape"
+            },
+            "type": "array"
+          },
+          "loops": {
+            "items": {
+              "$ref": "#/components/schemas/FixLoop"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outcomes": {
+            "$ref": "#/components/schemas/Outcomes",
+            "default": {}
+          },
+          "records": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RecordDigest"
+            },
+            "type": "array"
+          },
+          "schema": {
+            "default": 0,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "default": "",
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window",
+            "default": {
+              "end_at": "",
+              "intent_at": "",
+              "tagged": false
+            }
+          }
+        },
+        "required": [
+          "schema",
+          "version",
+          "derived_at",
+          "window",
+          "records",
+          "outcomes"
+        ],
+        "type": "object"
+      },
+      "MeasuresView": {
+        "description": "What the Releases page shows for one release: the newest derivation, this release's targets,\nthe previous measured release's outcomes, and the checks that caught nothing lately.",
+        "properties": {
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviousMeasures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quiet_checks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeasureRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targets": {
+            "additionalProperties": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "run",
+          "targets",
+          "previous",
+          "quiet_checks"
+        ],
+        "type": "object"
+      },
       "Meta": {
         "description": "What this daemon can do: `GET /api/meta`. The monitor asks before offering an action.",
         "properties": {
@@ -5860,6 +6099,203 @@
         },
         "type": "object"
       },
+      "O1": {
+        "description": "O1: person touches between release intent and tag.",
+        "properties": {
+          "pushes": {
+            "description": "Distinct pushes that started hosted runs.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "recorded": {
+            "description": "Board commits with a person origin.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unrecorded": {
+            "description": "Failures reported in a session.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "recorded",
+          "pushes",
+          "unrecorded",
+          "total"
+        ],
+        "type": "object"
+      },
+      "O2": {
+        "description": "O2: person touches inside the worst fix loop.",
+        "properties": {
+          "overrides": {
+            "description": "The item moves with an override inside that loop.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "touches": {
+            "description": "The largest count of O1 events inside one fix loop.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "touches",
+          "overrides"
+        ],
+        "type": "object"
+      },
+      "O5": {
+        "description": "O5: intent to tag, split three ways. Whole seconds.",
+        "properties": {
+          "machine_s": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "other_s": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total_s": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "waiting_s": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_s",
+          "machine_s",
+          "waiting_s",
+          "other_s"
+        ],
+        "type": "object"
+      },
+      "O6": {
+        "description": "O6: the longest fix loop, in whole seconds, and how many are still open.",
+        "properties": {
+          "longest_s": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "loops": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "open": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "loops",
+          "open"
+        ],
+        "type": "object"
+      },
+      "O7": {
+        "description": "O7: compute per release.",
+        "properties": {
+          "cost_usd": {
+            "description": "List-price cost in US dollars; absent without prices.",
+            "format": "double",
+            "type": "number"
+          },
+          "local_cpu_minutes": {
+            "description": "User plus system CPU minutes of the local gates; absent without gate times.",
+            "format": "double",
+            "type": "number"
+          },
+          "minutes": {
+            "description": "Hosted billable minutes, each job's rounded up.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "minutes_by_os": {
+            "additionalProperties": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "minutes",
+          "minutes_by_os"
+        ],
+        "type": "object"
+      },
+      "O8": {
+        "description": "O8: builds per key, and rerun waste.",
+        "properties": {
+          "per_key_max": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rerun_minutes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tag_build_minutes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "per_key_max",
+          "tag_build_minutes",
+          "rerun_minutes"
+        ],
+        "type": "object"
+      },
+      "O9": {
+        "description": "O9: escaped failures, and the shipped targets tested on their own system.",
+        "properties": {
+          "reach_main": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shipped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tested": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reach_main",
+          "shipped",
+          "tested"
+        ],
+        "type": "object"
+      },
       "OriginState": {
         "description": "The remote-tracking branch `pushed` was judged against, and whether it was fetched first.",
         "properties": {
@@ -5893,6 +6329,43 @@
             "type": "string"
           }
         ]
+      },
+      "Outcomes": {
+        "description": "The nine outcomes. One whose inputs are missing is absent, and the run's notes say why.",
+        "properties": {
+          "o1": {
+            "$ref": "#/components/schemas/O1"
+          },
+          "o2": {
+            "$ref": "#/components/schemas/O2"
+          },
+          "o3": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "o4": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "o5": {
+            "$ref": "#/components/schemas/O5"
+          },
+          "o6": {
+            "$ref": "#/components/schemas/O6"
+          },
+          "o7": {
+            "$ref": "#/components/schemas/O7"
+          },
+          "o8": {
+            "$ref": "#/components/schemas/O8"
+          },
+          "o9": {
+            "$ref": "#/components/schemas/O9"
+          }
+        },
+        "type": "object"
       },
       "OverrideView": {
         "description": "One override the agent made, as the Review page shows it (DEF-043).",
@@ -7035,6 +7508,26 @@
         ],
         "type": "object"
       },
+      "PreviousMeasures": {
+        "description": "The previous measured release's newest outcomes.",
+        "properties": {
+          "derived_at": {
+            "type": "string"
+          },
+          "outcomes": {
+            "$ref": "#/components/schemas/Outcomes"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "derived_at",
+          "outcomes"
+        ],
+        "type": "object"
+      },
       "ProcessSource": {
         "description": "Which saved process a project's workflow came from, and which version of it (FEAT-169).",
         "properties": {
@@ -7658,6 +8151,26 @@
           "release_notes",
           "lessons",
           "releases"
+        ],
+        "type": "object"
+      },
+      "RecordDigest": {
+        "description": "One raw file read: its kind, its id (a run id, a gate's time, or the kind's own name) and the\nsha256 of its bytes. No path, no name.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "sha256"
         ],
         "type": "object"
       },
@@ -10924,6 +11437,29 @@
         ],
         "type": "object"
       },
+      "Window": {
+        "description": "The release window: from the first entry into the intent stage to the tag, or to the\nderivation time for a release not yet tagged.",
+        "properties": {
+          "end_at": {
+            "default": "",
+            "type": "string"
+          },
+          "intent_at": {
+            "default": "",
+            "type": "string"
+          },
+          "tagged": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "intent_at",
+          "end_at",
+          "tagged"
+        ],
+        "type": "object"
+      },
       "Zachman": {
         "additionalProperties": true,
         "description": "The six completeness dimensions. Answers are one line; anything longer belongs in the spec.",
@@ -13608,6 +14144,56 @@
           }
         },
         "summary": "One release's item table: each item's status, tests, approval and sign-offs"
+      }
+    },
+    "/api/projects/{project}/releases/{version}/measures": {
+      "get": {
+        "operationId": "getProjectsReleasesMeasures",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The release's version, such as 1.0.",
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasuresView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          }
+        },
+        "summary": "One release's flow measures (FTR-127): the newest derivation of the nine outcomes, this release's targets, the previous measured release's outcomes and the checks that caught nothing in the last five measured releases"
       }
     },
     "/api/projects/{project}/releases/{version}/plan": {

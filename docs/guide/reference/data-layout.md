@@ -30,6 +30,9 @@ sibling cannot be.
         │   └── <time>-<CODE>-<R-n>.yaml
         ├── timings/                    # each captured run's test durations, one file per run, written once (FTR-058)
         │   └── <time>-<sha7>.yaml       # {at, rev, tests: [{code, requirement, test, ms}]}; a last duration is derived on read
+        ├── measures/                   # the release flow measures O1–O9 (FTR-127)
+        │   ├── config.yaml              # how the pipeline is read, and the targets per release (`kanbanr config measures`)
+        │   └── <version>/<time>.yaml    # one derivation, written once: window, record digests, outcomes, notes; the newest is shown
         ├── pins/<CODE>/<rev>.md        # a spec as a design sign-off saw it, written once (FTR-023)
         ├── charter.yaml                # purpose, goals, non-goals, stakeholders, adopted_at (FEAT-046)
         ├── baseline.yaml               # the engineering baseline: packs followed, areas, entries, revisions (FTR-033)

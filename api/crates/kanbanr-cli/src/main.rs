@@ -7,6 +7,7 @@ mod buildrun;
 mod editor;
 mod hookhealth;
 mod hooks;
+mod measurescmd;
 mod mergequeue;
 mod mirror;
 mod recover;
@@ -1512,6 +1513,14 @@ enum MilestoneCmd {
 #[derive(Subcommand)]
 enum ConfigCmd {
     Show,
+    /// How the release flow measures read this project's pipeline, and the targets per release
+    /// (FTR-127): `measures/config.yaml`. With no flag, prints it.
+    Measures {
+        /// Set it from this YAML file; a pattern that does not compile or a target that names no
+        /// outcome is refused, naming the entry.
+        #[arg(long)]
+        from_file: Option<PathBuf>,
+    },
     /// The method, on by default in every built-in process (FEAT-193): design before build, the
     /// docs it changes updated before it integrates, and broken references reported. With no flag,
     /// shows each part and where it is in force.
@@ -2086,6 +2095,22 @@ enum PrepareCmd {
 
 #[derive(Subcommand)]
 enum ReleaseCmd {
+    /// The release flow measures O1–O9 (FTR-127): derived from a folder of raw records (`--from`,
+    /// else KANBANR_MEASURES_DIR) and the board's history, kept on the board as a new result
+    /// (digests and numbers only, never the folder's path), and printed beside this release's
+    /// targets and the previous release's values. With no folder, shows the newest kept result.
+    Measures {
+        version: String,
+        /// The raw records folder (default: $KANBANR_MEASURES_DIR). Never written to the board.
+        #[arg(long)]
+        from: Option<PathBuf>,
+        /// Derive and print; write nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// List the checks that ran in each of the last five measured releases and caught nothing.
+        #[arg(long)]
+        checks: bool,
+    },
     /// Add a planned release.
     Add {
         version: String,
@@ -13793,6 +13818,9 @@ fn run_milestone(cli: &Cli, client: &Backend, cmd: &MilestoneCmd) -> anyhow::Res
 fn run_config(cli: &Cli, client: &Backend, cmd: &ConfigCmd) -> anyhow::Result<()> {
     let p = require_project(cli)?;
     match cmd {
+        ConfigCmd::Measures { from_file } => {
+            measurescmd::config_measures(client, cli.json, &p, from_file.as_deref())
+        }
         ConfigCmd::Method { on, off, parts } => {
             let resp = if *on || *off {
                 client.write(
@@ -15847,6 +15875,21 @@ fn run_gate(cli: &Cli, client: &Backend, cmd: &GateCmd) -> anyhow::Result<()> {
 fn run_release(cli: &Cli, client: &Backend, cmd: &ReleaseCmd) -> anyhow::Result<()> {
     let p = require_project(cli)?;
     match cmd {
+        ReleaseCmd::Measures {
+            version,
+            from,
+            dry_run,
+            checks,
+        } => measurescmd::release_measures(
+            client,
+            cli.json,
+            &p,
+            version,
+            from.as_deref(),
+            *dry_run,
+            *checks,
+            code_repo().as_deref(),
+        )?,
         ReleaseCmd::Add {
             version,
             target,

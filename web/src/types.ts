@@ -879,6 +879,62 @@ export interface ReleaseItemRow {
   finished: boolean;
 }
 
+/** O1: person touches between release intent and tag (FTR-127). */
+export interface MeasureO1 {
+  recorded: number;
+  pushes: number;
+  unrecorded: number;
+  total: number;
+}
+
+/** O5: intent to tag, whole seconds, split three ways. */
+export interface MeasureO5 {
+  total_s: number;
+  machine_s: number;
+  waiting_s: number;
+  other_s: number;
+}
+
+/** O7: hosted billable minutes by OS class, their cost, and local CPU minutes. */
+export interface MeasureO7 {
+  minutes: number;
+  minutes_by_os: Record<string, number>;
+  cost_usd?: number;
+  local_cpu_minutes?: number;
+}
+
+/** The nine release outcomes; one whose inputs were missing is absent (FTR-127). */
+export interface MeasureOutcomes {
+  o1?: MeasureO1;
+  o2?: { touches: number; overrides: number };
+  o3?: number;
+  o4?: number;
+  o5?: MeasureO5;
+  o6?: { longest_s?: number; loops: number; open: number };
+  o7?: MeasureO7;
+  o8?: { per_key_max: number; tag_build_minutes: number; rerun_minutes: number };
+  o9?: { reach_main: number; shipped: string[]; tested: string[] };
+}
+
+/** One derivation of a release's measures, as kept on the board (FTR-127). */
+export interface MeasureRun {
+  version: string;
+  derived_at: string;
+  records: { kind: string; id: string; sha256: string }[];
+  outcomes: MeasureOutcomes;
+  notes?: string[];
+}
+
+/** `GET /projects/{p}/releases/{v}/measures` (FTR-127). */
+export interface MeasuresView {
+  version: string;
+  run: MeasureRun | null;
+  /** Per target key (`o1`, `o5_hours`, …), this release's target. */
+  targets: Record<string, number>;
+  previous: { version: string; derived_at: string; outcomes: MeasureOutcomes } | null;
+  quiet_checks: string[];
+}
+
 /** A release's notes as they are on its branch `release/<V>` (FEAT-216). */
 export interface ReleaseNotes {
   version: string;

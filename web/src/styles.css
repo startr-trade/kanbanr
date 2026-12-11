@@ -748,6 +748,21 @@ summary:focus-visible,
 .release-body .ui-table { width: 100%; }
 .release-body .ui-table td:nth-child(2) { width: 100%; }
 .releases-filter { margin: var(--sp-2) 0; }
+/* The Measures section (FTR-127): the value wraps at word boundaries; below 640 px each outcome is a
+   block of labelled lines instead of a table that scrolls. */
+.release-measures { margin-top: var(--sp-3); }
+.release-body .ui-table.release-measures-table td { white-space: normal; overflow-wrap: normal; width: auto; vertical-align: top; }
+.release-body .ui-table.release-measures-table th[scope="row"] { white-space: nowrap; vertical-align: top; }
+@media (max-width: 640px) {
+  .release-body .ui-table.release-measures-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .release-body .ui-table.release-measures-table,
+  .release-body .ui-table.release-measures-table tbody,
+  .release-body .ui-table.release-measures-table tr { display: block; width: 100%; }
+  .release-body .ui-table.release-measures-table tr { padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
+  .release-body .ui-table.release-measures-table th[scope="row"],
+  .release-body .ui-table.release-measures-table td { display: block; border: 0; padding: 2px 0; white-space: normal; }
+  .release-body .ui-table.release-measures-table td::before { content: attr(data-label) ": "; color: var(--text-muted); }
+}
 /* Narrow (T6): below DataTable's 720 px breakpoint the item table keeps ID, Title and Status and its
    cells wrap rather than scroll; below 640 px the header stacks to one column (the title, then the chips
    and the stepper, which may shrink and wraps its steps, then the next step's button and line). */
