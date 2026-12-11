@@ -656,4 +656,70 @@ mod tests {
         assert!(unknown.starts_with("HTTP/1.1 404"), "{unknown}");
         assert!(unknown.contains("project 'nope' not found"), "{unknown}");
     }
+
+    /// FTR-127 R-5: the measures read returns the newest result of the release, this release's
+    /// targets and the previous measured release's outcomes.
+    #[tokio::test]
+    async fn release_measures_returns_the_newest_result_its_targets_and_the_previous_release() {
+        use kanbanr_core::measures::{self, MeasureRun, MeasuresConfig, Outcomes};
+        let (st, dir) = scratch_state();
+        let store = &st.store;
+        let releases: Vec<kanbanr_core::releases::Release> = ["v1", "v2"]
+            .iter()
+            .map(|v| kanbanr_core::releases::Release {
+                version: v.to_string(),
+                ..Default::default()
+            })
+            .collect();
+        std::fs::write(
+            store.project_dir("demo").join("releases.yaml"),
+            kanbanr_core::yaml::to_string(&releases).unwrap(),
+        )
+        .unwrap();
+        let cfg = MeasuresConfig {
+            schema: 1,
+            targets: std::collections::BTreeMap::from([(
+                "v2".to_string(),
+                std::collections::BTreeMap::from([("o2".to_string(), 1.0)]),
+            )]),
+            ..Default::default()
+        };
+        measures::set_config(store, "demo", &cfg).unwrap();
+        let run = |v: &str, at: &str, o3: u64| MeasureRun {
+            schema: 1,
+            version: v.into(),
+            derived_at: at.into(),
+            outcomes: Outcomes {
+                o3: Some(o3),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        measures::write(store, "demo", &run("v1", "2026-12-01T10:00:00Z", 5)).unwrap();
+        measures::write(store, "demo", &run("v2", "2026-12-02T10:00:00Z", 1)).unwrap();
+        measures::write(store, "demo", &run("v2", "2026-12-02T11:00:00Z", 2)).unwrap();
+
+        let app = axum::Router::new()
+            .fallback(read_passthrough)
+            .with_state(st.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        let answer = get(addr, "/api/projects/demo/releases/v2/measures").await;
+        let empty = get(addr, "/api/projects/demo/releases/v3/measures").await;
+        server.abort();
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+        let body = &answer[answer.find('{').unwrap()..=answer.rfind('}').unwrap()];
+        let v: serde_json::Value = serde_json::from_str(body).unwrap();
+        assert_eq!(v["version"], "v2");
+        assert_eq!(v["run"]["derived_at"], "2026-12-02T11:00:00Z");
+        assert_eq!(v["run"]["outcomes"]["o3"], 2);
+        assert_eq!(v["targets"]["o2"], 1.0);
+        assert_eq!(v["previous"]["version"], "v1");
+        assert_eq!(v["previous"]["outcomes"]["o3"], 5);
+        assert!(empty.starts_with("HTTP/1.1 200"), "{empty}");
+        assert!(empty.contains("\"run\":null"), "{empty}");
+    }
 }

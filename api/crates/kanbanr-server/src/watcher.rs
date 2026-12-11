@@ -65,6 +65,7 @@ pub fn tags_for(rel: &str) -> Vec<String> {
         ["baseline.yaml"] | ["packs", _, ..] => one("baseline"),
         ["milestones", _, ..] => one("milestones"),
         ["timings", _, ..] => one("timings"),
+        ["measures", _, ..] => one("measures"),
         ["tasklog", _, ..] => one("tasklog"),
         [
             folder
@@ -324,6 +325,8 @@ mod tests {
             ("planning/PD-1.yaml", &["planning"]),
             ("planning/PD-1.outcome.yaml", &["planning"]),
             ("timings/20261116T172031Z-0123456.yaml", &["timings"]),
+            ("measures/v0.9.0/20261218T100211Z.yaml", &["measures"]),
+            ("measures/config.yaml", &["measures"]),
             ("tasklog/2026-11-17.yaml", &["tasklog"]),
             ("processes/p.yaml", &["*"]),
             ("", &["*"]),

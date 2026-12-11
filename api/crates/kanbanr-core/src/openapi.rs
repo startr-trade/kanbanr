@@ -385,6 +385,21 @@ pub fn public_routes() -> Vec<RouteDoc> {
             response: Response::Json(schema_of::<Vec<crate::releases::ReleaseItemRow>>),
         },
         RouteDoc {
+            path: "/api/projects/{project}/releases/{version}/measures",
+            summary: "One release's flow measures (FTR-127): the newest derivation of the nine outcomes, this release's targets, the previous measured release's outcomes and the checks that caught nothing in the last five measured releases",
+            params: &[
+                PROJECT,
+                Param {
+                    name: "version",
+                    location: In::Path,
+                    required: true,
+                    kind: Kind::String,
+                    description: "The release's version, such as 1.0.",
+                },
+            ],
+            response: Response::Json(schema_of::<crate::measures::MeasuresView>),
+        },
+        RouteDoc {
             path: "/api/projects/{project}/sprints",
             summary: "The project's sprints",
             params: &[PROJECT],
