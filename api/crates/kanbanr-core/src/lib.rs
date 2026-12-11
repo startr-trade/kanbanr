@@ -71,10 +71,10 @@ pub mod migrate;
 pub mod mirror;
 pub mod models;
 pub mod monitorindex;
+pub mod onboarding;
 #[cfg(feature = "schema")]
 pub mod openapi;
 pub mod origin;
-pub mod onboarding;
 pub mod overview;
 pub mod passes;
 pub mod picks;
