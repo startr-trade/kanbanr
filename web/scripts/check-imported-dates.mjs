@@ -72,6 +72,7 @@ const chips = headerChips(fromHistory, ["candidate", "released"]);
 const byKey = Object.fromEntries(chips.map((c) => [c.key, c.text]));
 check(`${r3} (shipped on its own day, imported)`, byKey.shipped === "shipped 2026-04-21, imported 2026-12-11", JSON.stringify(byKey));
 check(`${r3} (from history)`, byKey.history === "from history", JSON.stringify(byKey));
+check(`${r3} (no stage chip: it never passed through the stages)`, !("stage" in byKey), JSON.stringify(byKey));
 const onBoard = Object.fromEntries(headerChips({ ...fromHistory, recorded_at: undefined }, ["candidate"]).map((c) => [c.key, c.text]));
 check(`${r3} (a release shipped on the board is unchanged)`, onBoard.shipped === "shipped 2026-04-21" && !("history" in onBoard), JSON.stringify(onBoard));
 

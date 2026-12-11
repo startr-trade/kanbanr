@@ -66,11 +66,14 @@ export function headerChips(r: Release, stages: string[]): HeaderChip[] {
   if (r.name) chips.push({ key: "name", text: r.name, tone: "neutral" });
   chips.push({ key: "state", text: r.state, tone: r.state === "shipped" ? "ok" : "neutral" });
   const last = stages[stages.length - 1];
-  chips.push({
-    key: "stage",
-    text: r.stage ? `stage ${r.stage}` : "not yet a candidate",
-    tone: r.stage && r.stage === last ? "ok" : "neutral",
-  });
+  // A release recorded from history never passed through the stages (FTR-131): no stage chip.
+  if (!isImported(r)) {
+    chips.push({
+      key: "stage",
+      text: r.stage ? `stage ${r.stage}` : "not yet a candidate",
+      tone: r.stage && r.stage === last ? "ok" : "neutral",
+    });
+  }
   if (r.target) chips.push({ key: "target", text: `target ${r.target}`, tone: "neutral" });
   if (r.tagged_at && r.state !== "shipped" && !r.superseded_by) {
     chips.push({ key: "tagged", text: "tagged, not released yet", tone: "warn" });
