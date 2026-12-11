@@ -123,9 +123,9 @@ fn parses(date: &str) -> bool {
 /// item's dates are in order, and a release's `shipped_at` is not before the last original date
 /// of any of its bundle items. The error names the op index, the item or release, the field and
 /// the date.
-pub fn check_dates(ops: &[BatchOp], now: &str, floor: Option<&str>) -> Result<(), (usize, String)> {
+pub fn check_dates(ops: &[BatchOp], now: &str, floor: Option<&str>) -> std::result::Result<(), (usize, String)> {
     use std::cmp::Ordering;
-    let one = |i: usize, what: &str, field: &str, date: &str| -> Result<(), (usize, String)> {
+    let one = |i: usize, what: &str, field: &str, date: &str| -> std::result::Result<(), (usize, String)> {
         if !parses(date) {
             return Err((
                 i,
