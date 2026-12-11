@@ -15889,7 +15889,7 @@ fn run_release(cli: &Cli, client: &Backend, cmd: &ReleaseCmd) -> anyhow::Result<
             *dry_run,
             *checks,
             code_repo().as_deref(),
-        ),
+        )?,
         ReleaseCmd::Add {
             version,
             target,
