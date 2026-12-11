@@ -39,10 +39,13 @@ if [ "$cpus" -eq 1 ]; then
     fi
 fi
 
-# The toolchain stays where it is when HOME moves.
+# The toolchain stays where it is when HOME moves. Its own cargo comes first on PATH: a wrapper
+# earlier on PATH that finds cargo through $HOME, or sets TMPDIR itself, would lose the toolchain
+# or undo the conditions below.
 CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-export CARGO_HOME RUSTUP_HOME
+PATH="$CARGO_HOME/bin:$PATH"
+export CARGO_HOME RUSTUP_HOME PATH
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/hosted-conditions.XXXXXX") || exit 2
 trap 'rm -rf "$scratch"' EXIT
