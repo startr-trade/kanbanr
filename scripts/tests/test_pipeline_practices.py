@@ -474,6 +474,11 @@ class Release(unittest.TestCase):
         builds = [s for s in steps_of(jobs(workflow(CI))["release-extras"])
                   if uses(s, "docker/build-push-action")]
         self.assertEqual(len(builds), 1, "the release run should build the image once")
+        built = builds[0].get("with") or {}
+        self.assertTrue(str(built.get("outputs", "")).startswith("type=oci,"),
+                        "the image build keeps no OCI archive for the tag to push")
+        self.assertIs(built.get("sbom"), True, "the image carries no SBOM attestation (MNT-004)")
+        self.assertEqual(built.get("provenance"), "mode=max", "the image's provenance is not max-mode")
         scopes = set()
         for s in builds:
             with_ = s.get("with") or {}
@@ -530,6 +535,9 @@ class Release(unittest.TestCase):
         image = jobs(doc)["image"]
         pulled = [s for s in steps_of(image) if uses(s, "actions/download-artifact")]
         self.assertEqual([s["with"]["name"] for s in pulled], ["image-oci"])
+        push = step(steps_of(image), "Push the verified image archive")
+        self.assertIn("skopeo copy --all --preserve-digests", push["run"],
+                      "the push leaves the image index's attestations behind")
         self.assertEqual(pulled[0]["with"]["run-id"], "${{ needs.tag.outputs.run_id }}")
 
     def test_every_cached_image_build_refreshes_the_package_layer_per_run(self) -> None:

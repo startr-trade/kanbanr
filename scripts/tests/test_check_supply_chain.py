@@ -127,6 +127,30 @@ class SbomTests(unittest.TestCase):
         self.assertTrue(csc.check_sbom(Path(self.tmp.name) / "missing.json"))
 
 
+CI = f"""\
+name: CI
+jobs:
+  release-extras:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build the SBOMs
+        run: scripts/make-sbom.sh "v$v" dist
+      - name: Build the image
+        uses: docker/build-push-action@{SHA} # v6
+        with:
+          outputs: type=oci,dest=image.oci.tar,name=kanbanr:release
+          sbom: true
+          provenance: mode=max
+  attest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Attest the release files
+        if: vars.ATTEST_RELEASE != 'false'
+        uses: actions/attest-build-provenance@{SHA} # v3.0.0
+        with:
+          subject-checksums: assets/SHA256SUMS
+"""
+
 RELEASE = f"""\
 name: release
 on:
@@ -135,23 +159,19 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - name: Build the SBOMs
-        run: scripts/make-sbom.sh "$GITHUB_REF_NAME" staged
-      - name: Attest the release assets
+      - name: The files are the ones the verified run recorded
+        run: python3 scripts/pipeline/promote.py verify staged
+      - name: Each file's attestation names this repository's CI
         if: vars.ATTEST_RELEASE != 'false'
-        uses: actions/attest-build-provenance@{SHA} # v3.0.0
-        with:
-          subject-path: staged/*
+        run: |
+          gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" \\
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml"
   image:
     runs-on: ubuntu-latest
     steps:
-      - name: Build & push
+      - name: Push the verified image archive
         id: push
-        uses: docker/build-push-action@{SHA} # v6
-        with:
-          push: true
-          sbom: true
-          provenance: mode=max
+        run: skopeo copy --all --preserve-digests oci-archive:image.oci.tar "docker://$name:$tag"
       - name: Attest the image
         if: vars.ATTEST_RELEASE != 'false'
         uses: actions/attest-build-provenance@{SHA} # v3.0.0
@@ -159,33 +179,56 @@ jobs:
 
 
 class WorkflowTests(unittest.TestCase):
-    def without(self, text: str) -> list[str]:
+    """Each MNT-004 guarantee where it lives since MNT-024: removing it is reported."""
+
+    def ci_without(self, text: str) -> list[str]:
+        self.assertIn(text, CI)
+        return csc.check_release(CI.replace(text, "", 1), RELEASE)
+
+    def release_without(self, text: str) -> list[str]:
         self.assertIn(text, RELEASE)
-        return csc.check_release(RELEASE.replace(text, "", 1))
+        return csc.check_release(CI, RELEASE.replace(text, "", 1))
 
     def test_the_fixture_passes(self) -> None:
-        self.assertEqual(csc.check_release(RELEASE), [])
+        self.assertEqual(csc.check_release(CI, RELEASE), [])
 
     def test_release_workflow_builds_and_attaches_sboms(self) -> None:
-        problems = self.without('        run: scripts/make-sbom.sh "$GITHUB_REF_NAME" staged\n')
+        problems = self.ci_without('        run: scripts/make-sbom.sh "v$v" dist\n')
         self.assertTrue(any("make-sbom.sh" in p for p in problems), problems)
 
     def test_attestation_steps_are_pinned_and_switchable(self) -> None:
-        unpinned = csc.check_release(RELEASE.replace(f"@{SHA}", "@v3", 1).replace(
-            "docker/build-push-action@v3", "docker/build-push-action@" + SHA))
-        self.assertTrue(any("not pinned" in p for p in unpinned), unpinned)
+        unpinned = csc.check_release(CI.replace(f"attest-build-provenance@{SHA}",
+                                                "attest-build-provenance@v3"), RELEASE)
+        self.assertTrue(any("'attest' job: " in p and "not pinned" in p for p in unpinned), unpinned)
+        unpinned = csc.check_release(CI, RELEASE.replace(f"attest-build-provenance@{SHA}",
+                                                         "attest-build-provenance@v3"))
+        self.assertTrue(any("'image' job: " in p and "not pinned" in p for p in unpinned), unpinned)
         self.assertTrue(any("ATTEST_RELEASE" in p for p in csc.check_release(
-            RELEASE.replace("vars.ATTEST_RELEASE != 'false'", "true"))))
+            CI.replace("vars.ATTEST_RELEASE != 'false'", "true"), RELEASE)))
+        self.assertTrue(any("ATTEST_RELEASE" in p for p in csc.check_release(
+            CI, RELEASE.replace("vars.ATTEST_RELEASE != 'false'", "true"))))
         # a job without the attestation step
-        bare = RELEASE.replace("uses: actions/attest-build-provenance", "uses: actions/other")
-        self.assertTrue(any("'image' job has no" in p for p in csc.check_release(bare)))
-        self.assertTrue(any("'release' job has no" in p for p in csc.check_release(bare)))
+        bare = "uses: actions/attest-build-provenance", "uses: actions/other"
+        self.assertTrue(any("'attest' job has no" in p
+                            for p in csc.check_release(CI.replace(*bare), RELEASE)))
+        self.assertTrue(any("'image' job has no" in p
+                            for p in csc.check_release(CI, RELEASE.replace(*bare))))
+
+    def test_the_tag_publishes_only_what_the_marker_and_attestation_verify(self) -> None:
+        problems = self.release_without("        run: python3 scripts/pipeline/promote.py verify staged\n")
+        self.assertTrue(any("promote.py verify" in p for p in problems), problems)
+        problems = csc.check_release(CI, RELEASE.replace("gh attestation verify", "echo"))
+        self.assertTrue(any("gh attestation verify" in p for p in problems), problems)
 
     def test_image_push_carries_sbom_and_provenance(self) -> None:
-        self.assertTrue(any("sbom: true" in p for p in self.without("          sbom: true\n")))
+        self.assertTrue(any("sbom: true" in p for p in self.ci_without("          sbom: true\n")))
         self.assertTrue(
-            any("provenance: mode=max" in p for p in self.without("          provenance: mode=max\n"))
+            any("provenance: mode=max" in p for p in self.ci_without("          provenance: mode=max\n"))
         )
+        self.assertTrue(any("OCI archive" in p for p in csc.check_release(
+            CI.replace("type=oci,", "type=docker,"), RELEASE)))
+        self.assertTrue(any("--all" in p for p in csc.check_release(
+            CI, RELEASE.replace("skopeo copy --all ", "skopeo copy "))))
 
 
 class RepoTests(unittest.TestCase):

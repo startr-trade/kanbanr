@@ -104,6 +104,7 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "Stage the installers beside the binaries": LOCAL,
             "Build the SBOMs": LOCAL,
             "The commit and its date, for the image's --version": "feeds the image build; checked below with the same values",
+            "Load the image from its archive": "loads the archive the release run's build writes; make ci checks the image it builds below",
             "The image's kanbanr is the released program (its commit, date and skill)": "checks the image the release run builds; run below on the image make ci builds",
             "The image reports a serving monitor healthy": "checks the image the release run builds; run below on the image make ci builds",
         },
@@ -281,7 +282,7 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "Publish to Open VSX": "publishes to Open VSX",
         },
         "image": {
-            "Load the verified image and push it": "pushes to GHCR; the image is built and checked below as the release run builds it",
+            "Push the verified image archive": "pushes to GHCR; the image is built and checked below as the release run builds it",
         },
         "crates": {
             "Publish ears-classifier": "publishes to crates.io",
