@@ -580,7 +580,10 @@ fn time_ordered_reads_use_original_dates_and_label_imported_history() {
     assert!(list.contains("shipped 2026-04-21, from history"), "{list}");
 
     // feature show: the original creation day beside the import day, each move labelled.
-    let today = s.board_git(&["log", "-1", "--format=%cs"]);
+    // The import day, as the board recorded it (UTC).
+    let exported: serde_json::Value =
+        serde_json::from_str(&s.ok(&["export", "FEAT-001", "--format", "json"])).unwrap();
+    let today = exported["recorded_at"].as_str().unwrap()[..10].to_string();
     let shown = s.ok(&["feature", "show", "FEAT-001"]);
     assert!(
         shown.contains(&format!("**Created:** 2026-03-02, imported {today}")),
@@ -614,7 +617,14 @@ fn time_ordered_reads_use_original_dates_and_label_imported_history() {
     assert_eq!(item["imported"], true);
     assert_eq!(item["created_at"], "2026-03-02T09:14:00Z");
     assert_eq!(item["entered_on"], "2026-04-20");
-    // `sources` still shows the import day: provenance is the recording, not the history.
-    let sources = s.ok(&["sources"]);
-    assert!(sources.contains(&today), "{sources}");
+    // The provenance keeps the import day: the source records the recording, not the history.
+    let f: serde_json::Value =
+        serde_json::from_str(&s.ok(&["export", "FEAT-001", "--format", "json"])).unwrap();
+    assert!(
+        f["source"]["imported_at"]
+            .as_str()
+            .is_some_and(|t| t.starts_with(&today)),
+        "{f}"
+    );
+    assert_eq!(f["source"]["imported_at"], f["recorded_at"]);
 }
