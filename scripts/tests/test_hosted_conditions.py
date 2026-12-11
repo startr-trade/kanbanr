@@ -20,7 +20,7 @@ echo "nproc=$(nproc)"
 echo "tmpdir=$TMPDIR"
 echo "resolved=$(cd "$TMPDIR" && pwd -P)"
 git config --global --list | sed 's/^/global:/'
-echo "identity=$(git config --get-regexp '^user[.]' | wc -l)"
+echo "identity=$(cd "$TMPDIR" && git config --get-regexp '^user[.]' | wc -l)"
 """
 
 
