@@ -317,13 +317,15 @@ Each git container logs lines of the form `<UTC time> sync: [<board>] <text>`. R
 The image and the archives a release publishes are the ones its tests ran. The release pull
 request's CI run builds each of the five targets once in the release profile, runs the test suite
 against that binary on a runner of its own system, and packages that same binary; it builds the
-image once, checks that its `kanbanr` names the release's commit and that its health check passes,
-and scans it. Every file the release publishes is listed in `SHA256SUMS` and attested as built by
+image once, with its SBOM and max-mode provenance attestations, keeps it as an OCI archive, and,
+from that archive, checks that its `kanbanr` names the release's commit and that its health check
+passes, and scans it. Every file the release publishes is listed in `SHA256SUMS` and attested as built by
 this repository's `ci.yml`.
 
 The tag compiles nothing. It finds the run that verified the tagged commit's tree, checks each
 file's sha256 against what that run recorded and each attestation against `ci.yml`, then publishes
-the files and pushes the image that run built. To check a downloaded file yourself:
+the files and pushes the image archive that run built, every manifest of its index included, so
+the image on the registry carries the same SBOM and provenance. To check a downloaded file yourself:
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS

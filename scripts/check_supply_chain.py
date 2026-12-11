@@ -125,32 +125,71 @@ def job_blocks(workflow: str) -> dict[str, str]:
     return {k: "\n".join(v) for k, v in jobs.items()}
 
 
-def check_release(workflow: str) -> list[str]:
-    """The release workflow builds and attaches the SBOMs, and attests assets and image."""
+def _attests(block: str, where: str) -> list[str]:
+    """`where` has a pinned attest-build-provenance step that ATTEST_RELEASE can switch off."""
+    problems = []
+    uses = re.findall(rf"uses:\s*{re.escape(ATTEST_ACTION)}@(\S+)", block)
+    if not uses:
+        problems.append(f"{where} has no {ATTEST_ACTION} step")
+    for ref in uses:
+        if not SHA40_RE.match(ref):
+            problems.append(f"{where}: {ATTEST_ACTION} is not pinned to a commit: {ref}")
+    if uses and "vars.ATTEST_RELEASE != 'false'" not in block:
+        problems.append(f"{where}: the attestation is not switched by vars.ATTEST_RELEASE")
+    return problems
+
+
+def check_release(ci: str, release: str) -> list[str]:
+    """Every release file has an SBOM and a build-provenance attestation, and the published image
+    carries its SBOM and max-mode provenance (MNT-004).
+
+    Since MNT-024 the release pull request's CI run builds everything once and the tag publishes
+    it: ci.yml's `release-extras` builds the SBOMs and the image (with its SBOM and provenance),
+    its `attest` job attests every release file; release.yml publishes only files whose digests
+    the verified run's marker lists and whose attestation names ci.yml, pushes the image archive
+    with every manifest of its index (its attestations included), and attests the pushed digest.
+    """
     problems: list[str] = []
-    jobs = job_blocks(workflow)
-    if "scripts/make-sbom.sh" not in workflow:
-        problems.append("release.yml: no step runs scripts/make-sbom.sh")
-    if "ATTEST_RELEASE" not in workflow:
-        problems.append("release.yml: ATTEST_RELEASE is not read, so attestation cannot be switched off")
-    for job in ("release", "image"):
-        block = jobs.get(job)
-        if block is None:
-            problems.append(f"release.yml: no '{job}' job")
-            continue
-        uses = re.findall(rf"uses:\s*{re.escape(ATTEST_ACTION)}@(\S+)", block)
-        if not uses:
-            problems.append(f"release.yml: the '{job}' job has no {ATTEST_ACTION} step")
-        for ref in uses:
-            if not SHA40_RE.match(ref):
-                problems.append(f"release.yml: {ATTEST_ACTION} in '{job}' is not pinned to a commit: {ref}")
-        if uses and "vars.ATTEST_RELEASE != 'false'" not in block:
-            problems.append(f"release.yml: the '{job}' attestation is not switched by vars.ATTEST_RELEASE")
-    image = jobs.get("image", "")
-    if not re.search(r"^\s*sbom:\s*true\s*$", image, re.M):
-        problems.append("release.yml: the image push does not set 'sbom: true'")
-    if not re.search(r"^\s*provenance:\s*mode=max\s*$", image, re.M):
-        problems.append("release.yml: the image push does not set 'provenance: mode=max'")
+    ci_jobs, rel_jobs = job_blocks(ci), job_blocks(release)
+    for name, text in (("ci.yml", ci), ("release.yml", release)):
+        if "ATTEST_RELEASE" not in text:
+            problems.append(f"{name}: ATTEST_RELEASE is not read, so attestation cannot be switched off")
+    extras = ci_jobs.get("release-extras")
+    if extras is None:
+        problems.append("ci.yml: no 'release-extras' job")
+        extras = ""
+    elif "scripts/make-sbom.sh" not in extras:
+        problems.append("ci.yml: the 'release-extras' job does not run scripts/make-sbom.sh")
+    if not re.search(r"^\s*sbom:\s*true\s*$", extras, re.M):
+        problems.append("ci.yml: the image build in 'release-extras' does not set 'sbom: true'")
+    if not re.search(r"^\s*provenance:\s*mode=max\s*$", extras, re.M):
+        problems.append("ci.yml: the image build in 'release-extras' does not set 'provenance: mode=max'")
+    if not re.search(r"type=oci\b", extras):
+        problems.append("ci.yml: the image build in 'release-extras' keeps no OCI archive, so its "
+                        "attestations cannot travel to the registry")
+    attest = ci_jobs.get("attest")
+    if attest is None:
+        problems.append("ci.yml: no 'attest' job")
+    else:
+        problems += _attests(attest, "ci.yml: the 'attest' job")
+    publish = rel_jobs.get("release")
+    if publish is None:
+        problems.append("release.yml: no 'release' job")
+    else:
+        if "promote.py verify" not in publish:
+            problems.append("release.yml: the 'release' job publishes files it did not check against "
+                            "the verified run's marker (promote.py verify)")
+        if not re.search(r"gh attestation verify\b[^\n]*(?:\\\n[^\n]*)*--signer-workflow", publish):
+            problems.append("release.yml: the 'release' job does not verify each file's attestation "
+                            "against ci.yml (gh attestation verify --signer-workflow)")
+    image = rel_jobs.get("image")
+    if image is None:
+        problems.append("release.yml: no 'image' job")
+    else:
+        problems += _attests(image, "release.yml: the 'image' job")
+        if not re.search(r"\bskopeo copy\b[^\n]*--all\b", image):
+            problems.append("release.yml: the image push does not copy every manifest of the index "
+                            "(skopeo copy --all), so its SBOM and provenance would be left behind")
     return problems
 
 
@@ -213,9 +252,10 @@ def check(root: Path) -> list[str]:
         if path.is_file():
             text = fenced_blocks(path.read_text(encoding="utf-8"))
             problems += check_cargo(Path(doc), text) + check_npm(Path(doc), text)
-    release = root / ".github/workflows/release.yml"
-    if release.is_file():
-        problems += check_release(release.read_text(encoding="utf-8"))
+    ci, release = root / ".github/workflows/ci.yml", root / ".github/workflows/release.yml"
+    if release.is_file() or ci.is_file():
+        problems += check_release(ci.read_text(encoding="utf-8") if ci.is_file() else "",
+                                  release.read_text(encoding="utf-8") if release.is_file() else "")
     return problems
 
 

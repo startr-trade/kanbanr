@@ -224,8 +224,10 @@ content** and your **publish credentials**:
       until a maintainer has read it; and consider requiring code-scanning results in the `main`
       ruleset once the first scans are clean.
 - [x] **Cross-platform matrix** (ubuntu/macos/windows) for `cargo test` — already in `ci.yml`.
-- [x] **Image build on the release pull request, GHCR push on tags** — the image is built, checked
-      and scanned once by `ci.yml`'s release run and pushed unchanged by
+- [x] **Image build on the release pull request, GHCR push on tags** — the image is built once by
+      `ci.yml`'s release run, with its SBOM and max-mode provenance attestations, kept as an OCI
+      archive, checked and scanned from that archive, and pushed whole (every manifest of its index,
+      attestations included) by
       [`release.yml`](https://github.com/startr-trade/kanbanr/blob/main/.github/workflows/release.yml)
       (see §5), so a separate `docker.yml` isn't needed.
 - [ ] (Optional) Add the `#[ignore]`d Docker smoke test (`make itest`) to CI.

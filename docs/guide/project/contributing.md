@@ -291,7 +291,8 @@ and only that branch is pushed. A pull request from `release/v<version>` into ma
 **release legs** as well: each of the five published targets is built once in the release
 profile on its own system and silicon, the binary is staged, the whole test suite runs against
 that staged binary, a check proves the staged binary did not change, and the staged binary is
-packaged. The extension, the monitor bundle, the installers, the SBOMs and the image are built
+packaged. The extension, the monitor bundle, the installers, the SBOMs and the image (with its
+own SBOM and max-mode provenance, kept as an OCI archive and checked and scanned from it) are built
 beside them, the dependency proofs run, and every file is listed in `SHA256SUMS` and attested.
 A release branch must contain main before its pull request runs, so the tree that run tests is
 the tree main will have.

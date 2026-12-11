@@ -369,24 +369,23 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # `latest` is deliberately conditional: a pre-release must not become what an unqualified
-      # `docker pull` gives you.
-      - name: Load the verified image and push it
+      # The archive the verified run built, pushed whole: every manifest of its index, the SBOM and
+      # max-mode provenance attestations included (MNT-004), with its digests unchanged. skopeo is
+      # on the hosted runner and reads the login above. `latest` is deliberately conditional: a
+      # pre-release must not become what an unqualified `docker pull` gives you.
+      - name: Push the verified image archive
         id: push
         env:
           PRERELEASE: ${{ needs.tag.outputs.prerelease }}
         run: |
           set -eu
           name="ghcr.io/${GITHUB_REPOSITORY,,}"
-          loaded="$(docker load -i image.oci.tar | sed -n 's/^Loaded image[^:]*: //p' | tail -n1)"
-          [ -n "$loaded" ] || { echo "::error::image.oci.tar loaded no image" >&2; exit 1; }
-          docker tag "$loaded" "$name:$GITHUB_REF_NAME"
-          docker push "$name:$GITHUB_REF_NAME"
+          skopeo copy --all --preserve-digests --digestfile "$RUNNER_TEMP/digest" \
+            oci-archive:image.oci.tar "docker://$name:$GITHUB_REF_NAME"
           if [ "$PRERELEASE" = false ]; then
-            docker tag "$loaded" "$name:latest"
-            docker push "$name:latest"
+            skopeo copy --all --preserve-digests "docker://$name:$GITHUB_REF_NAME" "docker://$name:latest"
           fi
-          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$name:$GITHUB_REF_NAME" | sed 's/.*@//')"
+          digest="$(cat "$RUNNER_TEMP/digest")"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "pushed $name@$digest"

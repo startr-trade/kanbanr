@@ -1128,7 +1128,10 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      # ---- The image, built once: loaded for the checks and the scan, and kept as an OCI archive
+      # ---- The image, built once, kept with its attestations ------------------------------------
+      # The OCI archive holds the image index: the image and its SBOM and max-mode provenance
+      # attestations (MNT-004). The tag pushes that archive whole; the checks and the scan below
+      # read a load of the same archive, so what is checked is what ships.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       # The build context has no .git, so the commit and its date are handed in (FEAT-144).
       - name: The commit and its date, for the image's --version
@@ -1139,11 +1142,9 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile
-          # One build, two outputs: loaded as kanbanr:scan for the checks below, and written as
-          # the OCI archive the tag pushes.
-          outputs: |
-            type=docker,name=kanbanr:scan
-            type=oci,dest=image.oci.tar,name=kanbanr:release
+          outputs: type=oci,dest=image.oci.tar,name=kanbanr:release
+          sbom: true
+          provenance: mode=max
           # The cooked dependency layer is reused across releases, but the package layer is not:
           # KANBANR_APT_REFRESH changes on every run and re-run (MNT-006, DEF-118).
           cache-from: type=gha,scope=image
@@ -1152,6 +1153,16 @@ jobs:
             KANBANR_GIT_SHA=${{ needs.lookup.outputs.commit }}
             KANBANR_BUILD_DATE=${{ steps.stamp.outputs.date }}
             KANBANR_APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+
+      # The archive's image, loaded for the checks and the scan (its attestation manifests are not
+      # images and are left in the archive).
+      - name: Load the image from its archive
+        run: |
+          set -eu
+          loaded="$(docker load -i image.oci.tar | sed -n 's/^Loaded image[^:]*: //p' | tail -n1)"
+          [ -n "$loaded" ] || { echo "::error::image.oci.tar loaded no image" >&2; exit 1; }
+          docker tag "$loaded" kanbanr:scan
+          echo "loaded $loaded as kanbanr:scan"
 
       # A binary that cannot say which build it is, or lacks the skill the archives carry, is not shipped.
       - name: The image's kanbanr is the released program (its commit, date and skill)
