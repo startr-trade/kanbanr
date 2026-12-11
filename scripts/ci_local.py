@@ -59,17 +59,62 @@ LOCAL_VARS: dict[str, str] = {
 # workflow -> job -> step name -> LOCAL, or the reason it can only run on GitHub.
 PLAN: dict[str, dict[str, dict[str, str]]] = {
     "ci.yml": {
+        # MNT-024: whether an earlier run verified the tree, and the verdict over the run, are
+        # questions for the hosted service's run and artifact records; make ci always runs.
+        "lookup": {
+            "Has an earlier run verified this tree": "asks the hosted service's artifact store for an earlier run's marker; lookup.py is tested against a stand-in",
+        },
+        "checks": {
+            "Install build deps (Linux)": "installs system packages on the runner; the local toolchain builds the same code",
+            "Check formatting": LOCAL,
+            "Clippy": LOCAL,
+            "The published OpenAPI matches the code": LOCAL,
+            "Build stamp follows HEAD in a worktree": LOCAL,
+        },
         "rust": {
             "Install build deps (Linux)": "installs system packages on the runner; the local toolchain builds the same code",
             "Install build deps (macOS)": "macOS runner",
             "Verify build deps (Windows)": "Windows runner",
             "Build the monitor (web/dist)": LOCAL,
-            "Check formatting (ubuntu only)": LOCAL,
-            "Clippy (ubuntu only)": LOCAL,
-            "The published OpenAPI matches the code": LOCAL,
             "Test": LOCAL,
             "The run left a JUnit report with a time for every test": LOCAL,
-            "Build stamp follows HEAD in a worktree": LOCAL,
+        },
+        # The Linux x64 release leg runs here as written: its tests run against the staged release
+        # build, as well as the rust job's tests against the dev build (MNT-024).
+        "release-legs": {
+            "Install build deps (Linux)": "installs system packages on the runner; the local toolchain builds the same code",
+            "Install build deps (macOS)": "macOS runner",
+            "Verify build deps (Windows)": "Windows runner",
+            "Build the web monitor": LOCAL,
+            "Build CLI": LOCAL,
+            "The binary names the commit it was built from": LOCAL,
+            "Check the monitor is embedded, and compressed": LOCAL,
+            "Stage the binary": LOCAL,
+            "Test the staged binary": LOCAL,
+            "The run left a JUnit report with a time for every test": LOCAL,
+            "The staged binary is the one the tests ran": LOCAL,
+            "Package the staged binary (Unix)": LOCAL,
+            "Package the staged binary (Windows)": "Windows runner",
+        },
+        "release-extras": {
+            "Package the extension": LOCAL,
+            "Build the monitor": LOCAL,
+            "Pack the monitor bundle": LOCAL,
+            "Check the monitor bundle": LOCAL,
+            "Stage the installers beside the binaries": LOCAL,
+            "Build the SBOMs": LOCAL,
+            "The commit and its date, for the image's --version": "feeds the image build; checked below with the same values",
+            "The image's kanbanr is the released program (its commit, date and skill)": "checks the image the release run builds; run below on the image make ci builds",
+            "The image reports a serving monitor healthy": "checks the image the release run builds; run below on the image make ci builds",
+        },
+        "attest": {
+            "Write SHA256SUMS over the release files": "needs every leg's artifacts",
+        },
+        "landed-tree": {
+            "The landed tree is the verified tree": "asks the hosted service which pull request a push to main landed; landed_tree.py is tested against a stand-in",
+        },
+        "verified": {
+            "The tree is verified": "reads the run's job results and keeps its marker in the hosted artifact store; verified.py is tested against a stand-in",
         },
         "definition": {
             "Extract the definition from the PR body": "reads a pull request's body",
@@ -212,26 +257,13 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
     "release.yml": {
         "tag": {
             "the tagged commit is on main": "judges a pushed tag against origin/main",
-            "The tagged commit passed CI": "asks GitHub about CI on a pushed tag's commit; the script's paths are checked against real runs and a stand-in",
+            "A release run verified the tagged tree": "asks the hosted service for the release run's marker; promote.py is tested against a stand-in",
             "The tag is a semver that names the version being built": LOCAL,
         },
-        "binaries": {
-            "Install build deps (Linux)": "installs system packages on the runner",
-            "Install build deps (macOS)": "macOS runner",
-            "Build the web monitor": LOCAL,
-            "Build CLI": LOCAL,
-            "The binary names the commit it was built from": LOCAL,
-            "Check the monitor is embedded, and compressed": LOCAL,
-            "Package (Unix)": LOCAL,
-            "Package (Windows)": "Windows runner",
-            "Publish the binary's own checksum": LOCAL,
-        },
         "release": {
-            "Stage the installers beside the binaries": "needs every leg's artifacts",
+            "The files are the ones the verified run recorded": "needs the verified run's files from the hosted artifact store",
+            "Each file's attestation names this repository's CI": "checks attestations the hosted service stored",
             "The release notes, for the release page": LOCAL,
-            "Build the SBOMs": LOCAL,
-            "Compute SHA256SUMS": "needs every leg's artifacts",
-            "Attest the release assets": "asks the host to sign; the SBOM it covers is built above",
         },
         "verify-install": {
             "Minimal prerequisites (as a stranger would have)": "installs from a published release",
@@ -244,25 +276,12 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "It names the release and its commit, and serves the monitor (macOS)": "macOS runner; the same script is run below on Linux",
             "It names the release and its commit, and serves the monitor (Windows)": "Windows runner; the script is parsed by the installers job",
         },
-        "monitor": {
-            "Build the monitor": LOCAL,
-            "Pack the monitor bundle": LOCAL,
-            "Check the monitor bundle": LOCAL,
-        },
-        "vscode": {
-            "Install the extension's dependencies": "the same install ci.yml's vscode job runs locally",
-            "Package the extension": "packages from the tag; ci.yml's vscode job packages the same way locally",
-        },
         "openvsx": {
             "Install the extension's dependencies": "publishes to Open VSX",
             "Publish to Open VSX": "publishes to Open VSX",
         },
         "image": {
-            "Lowercase image name": "names the GHCR image; the image build itself is checked below",
-            "The commit and its date, for the image's --version": "feeds the image build; checked below with the same values",
-            "The image's kanbanr is the released program (its commit, date and skill)": "checks the image built for scanning; run below on the image make ci builds",
-            "The image reports a serving monitor healthy": "checks the image built for scanning; run below on the image make ci builds",
-            "Attest the image": "asks the host to sign a pushed digest",
+            "Load the verified image and push it": "pushes to GHCR; the image is built and checked below as the release run builds it",
         },
         "crates": {
             "Publish ears-classifier": "publishes to crates.io",
@@ -528,6 +547,8 @@ def run_workflow_steps() -> None:
                 context = {
                     **linux_matrix(job),
                     "github.sha": head,
+                    # The commit the lookup names: here, the tree make ci copied.
+                    "needs.lookup.outputs.commit": head,
                     "github.ref_name": f"v{version}",
                     "github.repository": "startr-trade/kanbanr",
                     "runner.os": "Linux",
@@ -740,13 +761,13 @@ def uses_equivalents() -> None:
     say("release image: the package layer is refreshed on every local build (MNT-006)", problem is None,
         problem or "")
     ok, out = sh(image_build_command(sha.strip(), date.strip(), refresh_token()), TREE, heavy=True)
-    say("release image: docker/Dockerfile builds, package layer refreshed (docker/build-push-action, without the push)", ok, out)
+    say("release image: docker/Dockerfile builds, package layer refreshed (ci.yml release-extras' build, without the archive)", ok, out)
     ok, out = sh([str(TREE / "scripts/check-image.sh"), "kanbanr:ci-local"], TREE)
     say("release image: its kanbanr names its commit and date, and carries the repository's skill", ok, out)
     ok, out = sh([str(TREE / "scripts/check-image-health.sh"), "kanbanr:ci-local"], TREE)
     say("release image: a serving monitor reports healthy (its own HEALTHCHECK)", ok, out)
     ok, out = sh([str(TREE / "scripts/security-scan.sh"), "image", "kanbanr:ci-local"], TREE)
-    say("release image: no fixable HIGH/CRITICAL finding (release.yml's scan before the push)", ok, out)
+    say("release image: no fixable HIGH/CRITICAL finding (ci.yml release-extras' scan)", ok, out)
     ok, out = sh([str(TREE / "scripts/security-scan.sh"), "deps", str(TREE)], TREE)
     say("trivy.yml: no finding in dependencies, secrets or the Dockerfile (stricter than CI)", ok, out)
     not_verified.append("codeql.yml: CodeQL (run `make codeql`; several minutes, so not part of make ci)")

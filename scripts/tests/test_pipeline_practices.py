@@ -484,6 +484,54 @@ class Release(unittest.TestCase):
             scopes |= set(re.findall(r"scope=([^,\s]+)", src + "," + dst))
         self.assertEqual(len(scopes), 1, f"the image builds should share one cache scope, not {scopes}")
 
+    def test_the_release_workflow_compiles_nothing_and_publishes_only_the_verified_runs_assets(self) -> None:
+        """MNT-024 R-3: the tag finds the verified run, checks its files and publishes them."""
+        doc = workflow(RELEASE)
+        compiles = re.compile(r"\bcargo (?:build|check|clippy|nextest|run|test)\b|scripts/test\.sh"
+                              r"|\bdocker (?:build|buildx)\b|\bnpm (?:ci|run build|run package)\b"
+                              r"|make-sbom\.sh")
+        for name, job in jobs(doc).items():
+            self.assertNotIn("uses", job, f"release.yml job {name!r} calls a workflow")
+            for s in steps_of(job):
+                run = str(s.get("run", ""))
+                self.assertIsNone(compiles.search(run) if name != "openvsx" or "npm ci" not in run
+                                  else None,
+                                  f"release.yml job {name!r} step {s.get('name')!r} builds something")
+                self.assertFalse(uses(s, "docker/build-push-action") or uses(s, "Swatinem/rust-cache")
+                                 or uses(s, "actions/upload-artifact"),
+                                 f"release.yml job {name!r} builds or stages its own files")
+                if "cargo publish" in run:
+                    self.assertEqual(run.count("cargo publish --locked --no-verify"),
+                                     run.count("cargo publish"),
+                                     f"release.yml job {name!r} publishes a crate by compiling it")
+        tag = jobs(doc)["tag"]
+        find = step(steps_of(tag), "A release run verified the tagged tree")
+        self.assertIn("scripts/pipeline/promote.py find", find["run"])
+        self.assertEqual(tag["outputs"]["run_id"], "${{ steps.verified.outputs.run_id }}")
+        self.assertFalse((ROOT / "scripts" / "release-ci-gate.sh").exists(),
+                         "the old CI gate, which waited for CI and rebuilt, is still there")
+        release = jobs(doc)["release"]
+        steps = steps_of(release)
+        downloads = [s for s in steps if uses(s, "actions/download-artifact")]
+        self.assertEqual(len(downloads), 1)
+        self.assertEqual(downloads[0]["with"]["name"], "release-assets")
+        self.assertEqual(downloads[0]["with"]["run-id"], "${{ needs.tag.outputs.run_id }}")
+        names = [s.get("name") for s in steps]
+        verify = names.index("The files are the ones the verified run recorded")
+        attest = names.index("Each file's attestation names this repository's CI")
+        publish = names.index("Create the release and upload every asset")
+        self.assertLess(verify, publish)
+        self.assertLess(attest, publish)
+        self.assertIn("promote.py verify", steps[verify]["run"])
+        self.assertIn("gh attestation verify", steps[attest]["run"])
+        self.assertIn("--signer-workflow \"$GITHUB_REPOSITORY/.github/workflows/ci.yml\"",
+                      steps[attest]["run"])
+        self.assertEqual(steps[publish]["with"]["files"], "staged/*")
+        image = jobs(doc)["image"]
+        pulled = [s for s in steps_of(image) if uses(s, "actions/download-artifact")]
+        self.assertEqual([s["with"]["name"] for s in pulled], ["image-oci"])
+        self.assertEqual(pulled[0]["with"]["run-id"], "${{ needs.tag.outputs.run_id }}")
+
     def test_every_cached_image_build_refreshes_the_package_layer_per_run(self) -> None:
         """DEF-118 R-1, R-2: a layer cache must not reuse an earlier release's `apt-get upgrade` layer."""
         builds = [s for path in (CI, RELEASE) for job in jobs(workflow(path)).values()
