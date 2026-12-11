@@ -54,6 +54,9 @@ new_board() {
     git init -q --bare -b main "$bare"
     printf '#!/bin/sh\nexec git update-server-info\n' >"$bare/hooks/post-update"
     chmod +x "$bare/hooks/post-update"
+    # The remote runs its own hook whatever the machine's global core.hooksPath says (FTR-124,
+    # class global-git-config): without it the dumb-HTTP files are never written.
+    git -C "$bare" config core.hooksPath hooks
     git -C "$dir" remote add origin "$bare"
     git -C "$dir" push -q origin main
 }
