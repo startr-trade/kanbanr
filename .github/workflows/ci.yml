@@ -13,11 +13,23 @@ name: CI
 # One run per change (FEAT-130): a push to main, or a pull request. A pull request's branch used to
 # run twice — once for the push, once for the pull request — and every branch pushed ran the full
 # matrix, macOS included, which a private repository pays ten times the Linux rate for.
+#
+# A verified tree is not run again (MNT-024). `lookup` asks whether an earlier green run of this
+# pipeline definition verified the head's tree; on a hit every other job is skipped and `verified`,
+# the one required check, reports green naming that run. A pull request from `release/<V>` of this
+# repository into main runs the release legs: the five published targets built once in the release
+# profile, tested as built, packaged and attested. Main is then fast-forwarded to that commit, its
+# own run finds the tree verified, and the tag publishes that run's files (release.yml).
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_legs:
+        description: Run the release legs (the five targets in the release profile), as a release pull request does
+        type: boolean
+        default: false
 
 # A newer run for the same branch or pull request makes the older one pointless.
 concurrency:
@@ -35,8 +47,99 @@ env:
   CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
+  # ---- Has an earlier run verified this tree? (MNT-024 R-1) ----------------------------------
+  # The mode (`release` for a release pull request of this repository or a dispatch with
+  # release_legs, else `dev`), the commit every job checks out (a pull request's head, never the
+  # merge commit), its tree, and the run that verified it when one did.
+  lookup:
+    name: lookup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      mode: ${{ steps.lookup.outputs.mode }}
+      hit: ${{ steps.lookup.outputs.hit }}
+      run_id: ${{ steps.lookup.outputs.run_id }}
+      run_url: ${{ steps.lookup.outputs.run_url }}
+      tree: ${{ steps.lookup.outputs.tree }}
+      commit: ${{ steps.lookup.outputs.commit }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The whole history, so "does the head contain the base?" has an answer.
+          fetch-depth: 0
+      - name: Has an earlier run verified this tree
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/pipeline/lookup.py
+
+  # ---- The checks that run once whatever the mode: formatting, lint, the API, the build stamp --
+  checks:
+    name: checks
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          # rust-toolchain.toml's channel, named here too (test_pipeline_practices.Toolchain).
+          toolchain: "1.98.1"
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry / build artifacts
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: "api"
+          # The rust job's Linux cache: the same dev-profile build. Saved from main and from a
+          # release pull request of this repository, since main's own run builds nothing after a
+          # release lands (MNT-024).
+          shared-key: ci-ubuntu-24.04
+          save-if: ${{ github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository) }}
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+        with:
+          tool: cargo-nextest@0.9.151
+
+      - name: Install build deps (Linux)
+        run: sudo apt-get update && sudo apt-get install -y cmake make perl gcc
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --locked --workspace -- -D warnings
+
+      # The read API's description is generated from the response types and committed (FEAT-177):
+      # a response type that changed without the document being regenerated fails here.
+      - name: The published OpenAPI matches the code
+        run: cargo run --locked -p kanbanr-core --features schema --example openapi -- --check
+
+      # DEF-058: build.rs must restamp a build in a linked git worktree after HEAD moves. The test
+      # clones the repository, so it is #[ignore]d in the workspace run (a minute or two) and runs
+      # here, on Linux only: the fix is in build.rs, not the platform.
+      - name: Build stamp follows HEAD in a worktree
+        shell: bash
+        run: ../scripts/test.sh --ignored -p kanbanr-cli --test build_stamp
+
+  # ---- The dev-profile tests on three systems, for every change that is not a release ---------
   rust:
     name: rust (${{ matrix.os }})
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'dev'
     runs-on: ${{ matrix.os }}
     # A hung test fails within the hour (MNT-007); the cold build with vendored C takes about 25
     # minutes on Windows.
@@ -54,23 +157,25 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           # rust-toolchain.toml's channel, named here too (test_pipeline_practices.Toolchain).
           toolchain: "1.98.1"
-          components: rustfmt, clippy
 
       - name: Cache cargo registry / build artifacts
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           # The workspace lives in api/, not at the repo root.
           workspaces: "api"
-          # One cache per runner image, saved only from main: a pull request restores main's cache
-          # and never saves its own (MNT-007).
+          # One cache per runner image. A pull request restores main's cache and never saves its
+          # own (MNT-007), except a release pull request of this repository: main's own run builds
+          # nothing after a release lands (MNT-024).
           shared-key: ci-${{ matrix.os }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository) }}
 
       # The tests run through cargo-nextest (MNT-010), pinned: FTR-058's reader parses its lines,
       # so an upgrade is a deliberate bump, not a surprise.
@@ -122,21 +227,7 @@ jobs:
           npm ci
           npm run build
 
-      # --- Lint + format checks: run on Ubuntu only to keep the matrix fast. ---
-
-      - name: Check formatting (ubuntu only)
-        if: runner.os == 'Linux'
-        run: cargo fmt --all --check
-
-      - name: Clippy (ubuntu only)
-        if: runner.os == 'Linux'
-        run: cargo clippy --locked --workspace -- -D warnings
-
-      # The read API's description is generated from the response types and committed (FEAT-177):
-      # a response type that changed without the document being regenerated fails here.
-      - name: The published OpenAPI matches the code
-        if: runner.os == 'Linux'
-        run: cargo run --locked -p kanbanr-core --features schema --example openapi -- --check
+      # Formatting, clippy, the OpenAPI document and the build stamp run once, in `checks`.
 
       # --- Tests: run on every OS in the matrix. ---
 
@@ -162,14 +253,6 @@ jobs:
           path: api/target/nextest/default/junit.xml
           if-no-files-found: warn
 
-      # DEF-058: build.rs must restamp a build in a linked git worktree after HEAD moves. The test
-      # clones the repository, so it is #[ignore]d in the workspace run above (a minute or two) and
-      # runs here, on Linux only: the fix is in build.rs, not the platform.
-      - name: Build stamp follows HEAD in a worktree
-        if: runner.os == 'Linux'
-        shell: bash
-        run: ../scripts/test.sh --ignored -p kanbanr-cli --test build_stamp
-
   # A contribution states why it exists and proves each requirement with a green test
   # (CONTRIBUTING.md). The definition travels in the PR body, because a contributor has no board
   # access, and `kanbanr check --file` validates it on its own.
@@ -177,9 +260,13 @@ jobs:
     name: definition
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    if: github.event_name == 'pull_request'
+    needs: lookup
+    # Not for a release pull request: it lands work whose definitions are on the board (MNT-024).
+    if: github.event_name == 'pull_request' && needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'dev'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
       - name: Extract the definition from the PR body
         env:
           BODY: ${{ github.event.pull_request.body }}
@@ -201,6 +288,8 @@ jobs:
 
   web:
     name: web
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -210,6 +299,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
 
       - name: Install Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -497,6 +588,8 @@ jobs:
   # that has drifted from the workspace's must fail here, not on a tag.
   vscode:
     name: VS Code extension
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -504,6 +597,8 @@ jobs:
         working-directory: editor/vscode
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
       - name: Install Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -531,10 +626,14 @@ jobs:
   # release.yml's verify-install job, because it needs a release to install.
   installers:
     name: installers
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
 
       # shellcheck catches the class of bug that has cost installers real debugging: a helper
       # whose `[ -n "$x" ] && printf …` returns 1 when the value is empty, aborting the caller
@@ -638,13 +737,14 @@ jobs:
           [ ! -e "$work/asked" ] && [ ! -s "$work/said" ] || { echo "::error::with no editor and no option, the step said or did something" >&2; exit 1; }
           echo "install.sh: --vscode installs into every editor, --vscode=<editor> into one, nothing without it."
 
-      # Every platform the shell installer claims to support must be one the release workflow
-      # actually builds. They drifted apart once already, in the other direction — the script
-      # promised linux/aarch64 that release.yml did not produce.
+      # Every platform the shell installer claims to support must be one the release legs
+      # actually build (MNT-024: they are built and tested in this workflow, and the tag publishes
+      # them). They drifted apart once already, in the other direction — the script promised
+      # linux/aarch64 that the release did not produce.
       - name: The installer's targets are the targets we publish
         run: |
           set -eu
-          published=$(grep -oE 'target: [a-z0-9_-]+' .github/workflows/release.yml | awk '{print $2}' | sort -u)
+          published=$(grep -oE 'target: [a-z0-9_-]+' .github/workflows/ci.yml | awk '{print $2}' | sort -u)
           # Match the triple itself rather than the assignment: the two scripts spell it
           # differently (`TARGET="…"` in sh, `$target = '…'` in PowerShell), and a pattern tied to
           # one spelling silently checks only that file — which is how a check passes while
@@ -655,7 +755,7 @@ jobs:
           echo "claimed:";   echo "$claimed"
           for t in $claimed; do
             echo "$published" | grep -qx "$t" \
-              || { echo "::error::install script offers $t, which release.yml does not build" >&2; exit 1; }
+              || { echo "::error::install script offers $t, which the release legs do not build" >&2; exit 1; }
           done
 
   # The workflows themselves (FEAT-130). A third-party action named by a tag runs whatever that tag
@@ -663,10 +763,14 @@ jobs:
   # is no Dependabot here.
   workflows:
     name: workflows
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
 
       # A merge tool's backup file is not source (MNT-006).
       - name: No tracked merge leftovers (*.orig, *.rej)
@@ -767,3 +871,418 @@ jobs:
 
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo --entrypoint sh rhysd/actionlint:1.7.12 -c "actionlint -no-color .github/workflows/*.yml"
+
+  # ---- The release legs (MNT-024 R-4): each published target built once, tested as built ------
+  # A release pull request (or a dispatch with release_legs) builds the five targets the release
+  # publishes, in the release profile, each on a runner of its own system and silicon. The CLI's
+  # build is staged before the tests are built, since building the workspace's tests relinks
+  # target/<target>/release/kanbanr; the tests run the staged copy (KANBANR_TEST_BIN), the check
+  # proves nothing replaced it, and the staged copy is what is packaged: the shipped binary is the
+  # tested one.
+  release-legs:
+    name: release leg (${{ matrix.target }})
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'release'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Built on the OLDEST supported runner on purpose. A gnu target links the runner's
+          # glibc, and a binary linked against 2.39 (ubuntu 24.04) dies on Debian bookworm (2.36)
+          # with `libc.so.6: version GLIBC_2.39 not found`. 22.04 gives glibc 2.35.
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          # The installer maps Linux/aarch64 to this target, so it must exist or the one-liner
+          # dies on every ARM box.
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-15
+            target: aarch64-apple-darwin
+          # Intel macOS. A job naming a runner label that no longer exists waits for one forever
+          # instead of failing; actionlint names the live labels.
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          # rust-toolchain.toml's channel, named here too (test_pipeline_practices.Toolchain).
+          toolchain: "1.98.1"
+          targets: ${{ matrix.target }}
+
+      # The release profile on older images: a cache of its own per target, saved from main and
+      # from a release pull request of this repository (MNT-024).
+      - name: Cache cargo registry / build artifacts
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: "api"
+          shared-key: release-${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository) }}
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+        with:
+          tool: cargo-nextest@0.9.151
+
+      # Vendored libgit2 + OpenSSL build deps (compiled from source). Windows runners carry cmake
+      # and Strawberry Perl.
+      - name: Install build deps (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake make perl gcc
+      - name: Install build deps (macOS)
+        if: runner.os == 'macOS'
+        run: brew install cmake
+      - name: Verify build deps (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake --version
+          perl --version
+
+      - name: Install Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # The monitor is baked into the binary (FEAT-084), so the web build comes FIRST — otherwise
+      # build.rs finds no web/dist and a release build refuses to go on (FEAT-202).
+      - name: Build the web monitor
+        working-directory: web
+        run: npm ci && npm run build
+
+      # Stamped with the commit the lookup named (a pull request's head, the commit main is moved
+      # to and the tag names), so `kanbanr --version` names the release's commit (FEAT-088).
+      - name: Build CLI
+        env:
+          KANBANR_GIT_SHA: ${{ needs.lookup.outputs.commit }}
+        run: cargo build --locked --release -p kanbanr-cli --target ${{ matrix.target }}
+
+      - name: The binary names the commit it was built from
+        shell: bash
+        env:
+          COMMIT: ${{ needs.lookup.outputs.commit }}
+        run: |
+          set -eu
+          bin="target/${{ matrix.target }}/release/kanbanr"
+          [ -f "$bin" ] || bin="$bin.exe"
+          v="$("$bin" --version)"
+          echo "$v"
+          echo "$v" | grep -q "${COMMIT:0:12}" \
+            || { echo "::error::--version does not name this commit: $v" >&2; exit 1; }
+          case "$v" in
+            *dirty*|*unknown*)
+              echo "::error::a release binary must not report a dirty or unknown build: $v" >&2
+              exit 1 ;;
+          esac
+
+      # Looked for, not sized (FEAT-172): the asset table names every web/dist file, and the largest
+      # script's text is not in the binary raw (FEAT-084/R-5).
+      - name: Check the monitor is embedded, and compressed
+        shell: bash
+        run: ../scripts/check-embedded-monitor.sh "target/${{ matrix.target }}/release/kanbanr" ../web/dist
+
+      - name: Stage the binary
+        shell: bash
+        run: ../scripts/pipeline/stage-binary.sh stage ${{ matrix.target }}
+
+      # Every test that runs the program runs the staged copy. A Windows path for Windows.
+      - name: Test the staged binary
+        shell: bash
+        run: |
+          set -u
+          staged="$PWD/staged"
+          if command -v cygpath >/dev/null 2>&1; then staged="$(cygpath -m "$staged")"; fi
+          exe=""
+          case "${{ matrix.target }}" in *windows*) exe=".exe" ;; esac
+          KANBANR_TEST_PROFILE=release KANBANR_TEST_TARGET="${{ matrix.target }}" \
+            KANBANR_TEST_BIN="$staged/kanbanr$exe" ../scripts/test.sh
+
+      - name: The run left a JUnit report with a time for every test
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: python3 ../scripts/check_junit.py target/nextest/default/junit.xml
+
+      - name: Keep the JUnit report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: junit-release-${{ matrix.target }}
+          path: api/target/nextest/default/junit.xml
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: The staged binary is the one the tests ran
+        shell: bash
+        run: ../scripts/pipeline/stage-binary.sh check ${{ matrix.target }}
+
+      # The staged copy, never target/…/release/kanbanr, is what ships, with its own checksum
+      # beside the archive so `self-update --check` reads two small files (FEAT-088).
+      - name: Package the staged binary (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          set -eu
+          v="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)"
+          name="kanbanr-v$v-${{ matrix.target }}"
+          mkdir -p ../dist
+          tar -C staged -czf "../dist/$name.tar.gz" kanbanr
+          cp staged/kanbanr.sha256 "../dist/$name.bin.sha256"
+      - name: Package the staged binary (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $name = "kanbanr-v$v-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path ../dist | Out-Null
+          Compress-Archive -Path staged/kanbanr.exe -DestinationPath "../dist/$name.zip"
+          Copy-Item staged/kanbanr.exe.sha256 "../dist/$name.bin.sha256"
+
+      - name: Keep the packaged target
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 90
+
+  # ---- Everything else a release publishes, built once (MNT-024) -----------------------------
+  # The extension, the standalone monitor bundle, the installers, the SBOMs, and the image: built
+  # once, loaded, checked and scanned here, and kept as an OCI archive the tag pushes unchanged.
+  release-extras:
+    name: release extras
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+
+      # FEAT-152: attached beside the binaries, so SHA256SUMS covers it; Open VSX gets the same file.
+      - name: Package the extension
+        run: |
+          set -eu
+          v="$(sed -n 's/^version = "\(.*\)"$/\1/p' api/Cargo.toml | head -n1)"
+          mkdir -p dist
+          cd editor/vscode
+          npm ci
+          npm run package -- -o "../../dist/kanbanr-vscode-$v.vsix"
+
+      # FEAT-178: the monitor the binaries embed, as a standalone static bundle.
+      - name: Build the monitor
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Pack the monitor bundle
+        run: |
+          set -eu
+          v="$(sed -n 's/^version = "\(.*\)"$/\1/p' api/Cargo.toml | head -n1)"
+          scripts/pack-monitor-bundle.sh web/dist "dist/kanbanr-monitor-v$v.tar.gz"
+      # Relative assets that exist and a config.json naming the API (release::ui_bundle_attached).
+      - name: Check the monitor bundle
+        run: |
+          set -eu
+          v="$(sed -n 's/^version = "\(.*\)"$/\1/p' api/Cargo.toml | head -n1)"
+          scripts/check-monitor-bundle.sh "dist/kanbanr-monitor-v$v.tar.gz"
+
+      # Served from the release-download host, versioned with the binaries they fetch.
+      - name: Stage the installers beside the binaries
+        run: cp scripts/install.sh scripts/install.ps1 dist/
+
+      # What is inside the release, from the lockfiles (MNT-004).
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: "1.98.1"
+      - uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+        with:
+          tool: cargo-cyclonedx@0.5.10
+      - name: Build the SBOMs
+        run: |
+          set -eu
+          v="$(sed -n 's/^version = "\(.*\)"$/\1/p' api/Cargo.toml | head -n1)"
+          scripts/make-sbom.sh "v$v" dist
+
+      - name: Keep the release extras
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: release-extras
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 90
+
+      # ---- The image, built once: loaded for the checks and the scan, and kept as an OCI archive
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The build context has no .git, so the commit and its date are handed in (FEAT-144).
+      - name: The commit and its date, for the image's --version
+        id: stamp
+        run: echo "date=$(git log -1 --format=%cd --date=short)" >> "$GITHUB_OUTPUT"
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          # One build, two outputs: loaded as kanbanr:scan for the checks below, and written as
+          # the OCI archive the tag pushes.
+          outputs: |
+            type=docker,name=kanbanr:scan
+            type=oci,dest=image.oci.tar,name=kanbanr:release
+          # The cooked dependency layer is reused across releases, but the package layer is not:
+          # KANBANR_APT_REFRESH changes on every run and re-run (MNT-006, DEF-118).
+          cache-from: type=gha,scope=image
+          cache-to: type=gha,scope=image,mode=max
+          build-args: |
+            KANBANR_GIT_SHA=${{ needs.lookup.outputs.commit }}
+            KANBANR_BUILD_DATE=${{ steps.stamp.outputs.date }}
+            KANBANR_APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+
+      # A binary that cannot say which build it is, or lacks the skill the archives carry, is not shipped.
+      - name: The image's kanbanr is the released program (its commit, date and skill)
+        env:
+          COMMIT: ${{ needs.lookup.outputs.commit }}
+        run: scripts/check-image.sh kanbanr:scan "$COMMIT"
+
+      # Its own HEALTHCHECK must pass: docker and compose act on it (DEF-079).
+      - name: The image reports a serving monitor healthy
+        run: scripts/check-image-health.sh kanbanr:scan
+
+      # Scanned before anything can push it (FEAT-130/R-4): a HIGH or CRITICAL finding with a fix
+      # stops the release here. .trivyignore.yaml time-boxes any finding we accept.
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: kanbanr:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          trivyignores: .trivyignore.yaml
+
+      - name: Keep the image
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          # Not `release-*`: the image is pushed by the tag, never attached to the release.
+          name: image-oci
+          path: image.oci.tar
+          if-no-files-found: error
+          retention-days: 90
+
+  # ---- The dependency tier, part of the verified run, so the tag does not repeat it (MNT-007) --
+  # A job that calls a reusable workflow cannot set timeout-minutes; deps.yml's own jobs carry theirs.
+  deps:
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'release'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deps.yml
+    with:
+      ref: ${{ needs.lookup.outputs.commit }}
+
+  # ---- Digests and the attestation over every file the release publishes (MNT-004, MNT-024) ----
+  attest:
+    name: attest
+    needs: [lookup, release-legs, release-extras, deps, checks, web, vscode, installers, workflows]
+    if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          path: assets
+          pattern: release-*
+          merge-multiple: true
+      # The image (artifact image-oci) is pushed by the tag; its digest is attested then.
+      # Bare file names, so `sha256sum --ignore-missing -c SHA256SUMS` works where the files were
+      # downloaded, exactly as scripts/install.sh runs it.
+      - name: Write SHA256SUMS over the release files
+        working-directory: assets
+        run: |
+          set -eu
+          rm -f SHA256SUMS
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      # Which repository, commit and workflow built each file. Switched off with the repository
+      # variable ATTEST_RELEASE=false, for a fork on a plan that cannot attest.
+      - name: Attest the release files
+        if: vars.ATTEST_RELEASE != 'false'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: assets/SHA256SUMS
+      - name: Keep the release files
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: release-assets
+          path: assets/*
+          if-no-files-found: error
+          retention-days: 90
+
+  # ---- After a landing: main's tree is the tree its release pull request verified (R-2) --------
+  landed-tree:
+    name: landed tree
+    needs: lookup
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.lookup.outputs.hit != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
+      - name: The landed tree is the verified tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/pipeline/landed_tree.py
+
+  # ---- The one required check (MNT-024 R-1, R-5) -----------------------------------------------
+  # Green when the lookup hit, naming the run that verified the tree, or when every job the mode
+  # needs passed; then it keeps the marker `verified-<mode>-<tree>` a later run, and the tag, find.
+  verified:
+    name: verified
+    if: always()
+    needs: [lookup, checks, rust, definition, web, vscode, installers, workflows, release-legs, release-extras, deps, attest, landed-tree]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit || github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: needs.lookup.outputs.mode == 'release' && needs.lookup.outputs.hit != 'true' && needs.attest.result == 'success'
+        with:
+          name: release-assets
+          path: release-assets
+      - name: The tree is verified
+        id: verdict
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: python3 scripts/pipeline/verified.py --assets release-assets --out verified
+      - name: Keep the marker
+        if: steps.verdict.outputs.upload == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: ${{ steps.verdict.outputs.name }}
+          path: verified/verified.json
+          if-no-files-found: error
+          retention-days: 90

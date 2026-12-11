@@ -70,7 +70,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(test.get("shell"), "bash")
         self.assertEqual(recipe("test"), ["scripts/test.sh"])
         self.assertEqual(ci_local.PLAN["ci.yml"]["rust"]["Test"], ci_local.LOCAL)
-        stamp = step(rust_steps(), "Build stamp follows HEAD in a worktree")
+        # The build stamp runs once, in the checks job (MNT-024).
+        stamp = step(steps_of(jobs(workflow(CI))["checks"]), "Build stamp follows HEAD in a worktree")
         self.assertEqual(stamp.get("run", "").strip(),
                          "../scripts/test.sh --ignored -p kanbanr-cli --test build_stamp")
         self.assertIn("scripts/test.sh --ignored -p kanbanr-cli", recipe("itest"))
@@ -117,7 +118,11 @@ class Tests(unittest.TestCase):
 # --- MNT-007: the shared Rust CI practices, each held where it lives (ADR-0008) ---------------
 
 BUILD_ENV = {"CARGO_INCREMENTAL": "0", "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PROFILE_TEST_DEBUG": "0"}
-MAIN_ONLY = "${{ github.ref == 'refs/heads/main' }}"
+# Main, and a release pull request of this repository: main's own run builds nothing after a
+# release lands, so the release pull request's build is the one worth keeping (MNT-024).
+MAIN_OR_RELEASE_PR = ("${{ github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' "
+                      "&& startsWith(github.head_ref, 'release/') "
+                      "&& github.event.pull_request.head.repo.full_name == github.repository) }}")
 # What deps.yml watches: a change to any of these is the only thing a dependency proof can catch.
 DEPENDENCY_PATHS = {
     "api/Cargo.lock", "**/Cargo.toml", "rust-toolchain.toml", "api/.cargo/**", "api/deny.toml",
@@ -134,8 +139,9 @@ DEPENDENCY_PROOFS = {
     "the SBOM build": re.compile(r"make-sbom\.sh"),
     "the TLS-backend check": re.compile(r"\bcargo tree\b[^\n]*\brustls\b"),
 }
-# The release jobs that build or publish something; each waits for the dependency tier.
-RELEASE_BUILD_JOBS = ("binaries", "vscode", "monitor", "image", "crates")
+# The release run's jobs that build what is published; the dependency tier is part of the same
+# verified run, and `attest` waits for both (MNT-024).
+RELEASE_MODE_JOBS = ("release-legs", "release-extras", "deps", "attest")
 
 
 def workflow(path: Path) -> dict:
@@ -257,10 +263,9 @@ class Timeouts(unittest.TestCase):
 
 
 class Cache(unittest.TestCase):
-    """R-3: a pull request restores main's cache and never saves its own; the release keeps its own."""
+    """R-3 (MNT-007), MNT-024 R-6: caches are saved from main and from a release pull request only."""
 
-    def test_rust_cache_saves_only_from_main_under_a_shared_key(self) -> None:
-        ci_keys = set()
+    def test_rust_cache_saves_from_main_and_from_a_release_pull_request_under_a_shared_key(self) -> None:
         found = 0
         for name, job in jobs(workflow(CI)).items():
             for s in steps_of(job):
@@ -268,24 +273,21 @@ class Cache(unittest.TestCase):
                     continue
                 found += 1
                 with_ = s.get("with") or {}
-                self.assertEqual(with_.get("save-if"), MAIN_ONLY,
-                                 f"ci.yml job {name!r}: rust-cache saves from more than main")
+                self.assertEqual(with_.get("save-if"), MAIN_OR_RELEASE_PR,
+                                 f"ci.yml job {name!r}: rust-cache saves from more than main and "
+                                 "a release pull request of this repository")
                 key = str(with_.get("shared-key", ""))
-                self.assertIn("matrix.os", key,
-                              f"ci.yml job {name!r}: rust-cache has no shared-key per runner image")
-                ci_keys.add(key)
+                self.assertTrue(key, f"ci.yml job {name!r}: rust-cache has no shared-key")
+                if name == "rust":
+                    self.assertIn("matrix.os", key, "the rust job's cache is not per runner image")
+                if name == "release-legs":
+                    self.assertEqual(key, "release-${{ matrix.target }}",
+                                     "the release legs' cache is not per target")
         self.assertGreater(found, 0, "ci.yml has no rust-cache step")
-        found = 0
+        # The tag compiles nothing, so it restores no build cache.
         for name, job in jobs(workflow(RELEASE)).items():
-            for s in steps_of(job):
-                if not uses(s, "Swatinem/rust-cache"):
-                    continue
-                found += 1
-                key = str((s.get("with") or {}).get("shared-key", ""))
-                self.assertIn("matrix.target", key,
-                              f"release.yml job {name!r}: rust-cache has no shared-key per target")
-                self.assertNotIn(key, ci_keys, f"release.yml job {name!r} shares CI's cache key")
-        self.assertGreater(found, 0, "release.yml has no rust-cache step")
+            self.assertFalse(any(uses(s, "Swatinem/rust-cache") for s in steps_of(job)),
+                             f"release.yml job {name!r} restores a build cache")
 
 
 class Tiers(unittest.TestCase):
@@ -312,16 +314,22 @@ class Tiers(unittest.TestCase):
         self.assertTrue(any("cargo check --locked --workspace --all-targets" in str(s.get("run", ""))
                             for s in steps_of(msrv)), "the msrv job does not check the workspace")
 
-        release = jobs(workflow(RELEASE))
-        callers = [n for n, j in release.items() if j.get("uses") == "./.github/workflows/deps.yml"]
-        self.assertEqual(len(callers), 1, "release.yml should call deps.yml from one job")
-        for name in RELEASE_BUILD_JOBS:
-            needs = release[name].get("needs") or []
-            needs = [needs] if isinstance(needs, str) else needs
-            self.assertIn(callers[0], needs, f"release.yml job {name!r} builds before the dependency tier")
+        # The release run proves them on the tree it verifies; the tag does not repeat them (MNT-024).
+        ci = jobs(workflow(CI))
+        callers = [n for n, j in ci.items() if j.get("uses") == "./.github/workflows/deps.yml"]
+        self.assertEqual(callers, ["deps"], "ci.yml should call deps.yml from its deps job")
+        self.assertIn("needs.lookup.outputs.mode == 'release'", str(ci["deps"].get("if", "")))
+        self.assertIn("deps", ci["attest"].get("needs") or [],
+                      "the release files are attested before the dependency tier passed")
+        self.assertFalse([n for n, j in jobs(workflow(RELEASE)).items()
+                          if j.get("uses") == "./.github/workflows/deps.yml"],
+                         "release.yml repeats the dependency tier the verified run proved")
 
     def test_ci_yml_holds_no_dependency_only_proof(self) -> None:
         for name, job in jobs(workflow(CI)).items():
+            if name == "release-extras":
+                # The release's own SBOMs, built as files it publishes (MNT-024), not as a proof.
+                continue
             for s in steps_of(job):
                 run = str(s.get("run", ""))
                 for proof, pattern in DEPENDENCY_PROOFS.items():
@@ -462,9 +470,10 @@ class Release(unittest.TestCase):
         self.assertTrue(str(group.get("group", "")).startswith("release-"),
                         "release.yml has no concurrency group of its own")
         self.assertIs(group.get("cancel-in-progress"), False, "a release run may be cancelled")
-        builds = [s for job in jobs(doc).values() for s in steps_of(job)
+        # The image is built once, by the release run's extras, and the tag pushes it (MNT-024).
+        builds = [s for s in steps_of(jobs(workflow(CI))["release-extras"])
                   if uses(s, "docker/build-push-action")]
-        self.assertGreaterEqual(len(builds), 2, "release.yml should build the image twice (scan, push)")
+        self.assertEqual(len(builds), 1, "the release run should build the image once")
         scopes = set()
         for s in builds:
             with_ = s.get("with") or {}
@@ -477,10 +486,10 @@ class Release(unittest.TestCase):
 
     def test_every_cached_image_build_refreshes_the_package_layer_per_run(self) -> None:
         """DEF-118 R-1, R-2: a layer cache must not reuse an earlier release's `apt-get upgrade` layer."""
-        doc = workflow(RELEASE)
-        builds = [s for job in jobs(doc).values() for s in steps_of(job)
+        builds = [s for path in (CI, RELEASE) for job in jobs(workflow(path)).values()
+                  for s in steps_of(job)
                   if uses(s, "docker/build-push-action") and (s.get("with") or {}).get("cache-from")]
-        self.assertGreaterEqual(len(builds), 2, "release.yml should build the image twice (scan, push)")
+        self.assertGreaterEqual(len(builds), 1, "no cached image build")
         values = set()
         for s in builds:
             args = {}
@@ -499,6 +508,136 @@ class Release(unittest.TestCase):
 # --- MNT-024: a verified tree is not run again; the tag builds nothing ---------------------------
 
 PROTECT = ROOT / "scripts" / "pipeline" / "protect-main.sh"
+HIT = "needs.lookup.outputs.hit != 'true'"
+COMMIT = "${{ needs.lookup.outputs.commit }}"
+PUBLISHED_TARGETS = {"x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-apple-darwin",
+                     "x86_64-apple-darwin", "x86_64-pc-windows-msvc"}
+sys.path.insert(0, str(ROOT / "scripts" / "pipeline"))
+import lookup  # noqa: E402
+
+
+def needs_of(job: dict) -> list[str]:
+    needs = job.get("needs") or []
+    return [needs] if isinstance(needs, str) else list(needs)
+
+
+def checkouts(job: dict) -> list[dict]:
+    return [s for s in steps_of(job) if uses(s, "actions/checkout")]
+
+
+class VerifiedTree(unittest.TestCase):
+    """R-1, R-5: every job waits for the lookup, and `verified` reports whatever happened."""
+
+    def test_every_job_waits_for_the_lookup_and_the_required_check_always_reports(self) -> None:
+        ci = jobs(workflow(CI))
+        look = ci["lookup"]
+        self.assertEqual(set(look.get("outputs") or {}),
+                         {"mode", "hit", "run_id", "run_url", "tree", "commit"})
+        self.assertEqual((look.get("permissions") or {}).get("actions"), "read")
+        self.assertTrue(any("scripts/pipeline/lookup.py" in str(s.get("run", ""))
+                            for s in steps_of(look)), "the lookup job does not run lookup.py")
+        self.assertIn("github.event.pull_request.head.sha",
+                      str((checkouts(look)[0].get("with") or {}).get("ref", "")),
+                      "the lookup does not check out a pull request's head")
+        for name, job in ci.items():
+            if name == "lookup":
+                continue
+            self.assertIn("lookup", needs_of(job), f"ci.yml job {name!r} does not wait for the lookup")
+            if name == "verified":
+                continue
+            self.assertIn(HIT, str(job.get("if", "")), f"ci.yml job {name!r} runs on a hit")
+            if "uses" in job:
+                self.assertEqual((job.get("with") or {}).get("ref"), COMMIT,
+                                 f"ci.yml job {name!r} does not pass the lookup's commit")
+            for s in checkouts(job):
+                self.assertEqual((s.get("with") or {}).get("ref"), COMMIT,
+                                 f"ci.yml job {name!r} checks out another commit than the lookup's")
+        verified = ci["verified"]
+        self.assertEqual(verified.get("name"), "verified")
+        self.assertEqual(str(verified.get("if")), "always()")
+        self.assertEqual(set(needs_of(verified)), set(ci) - {"verified"},
+                         "the required check does not wait for every job")
+        verdict = step(steps_of(verified), "The tree is verified")
+        self.assertIn("scripts/pipeline/verified.py", verdict.get("run", ""))
+        self.assertEqual((verdict.get("env") or {}).get("NEEDS_JSON"), "${{ toJSON(needs) }}")
+        keep = [s for s in steps_of(verified) if uses(s, "actions/upload-artifact")]
+        self.assertEqual(len(keep), 1, "the required check keeps no marker")
+        self.assertEqual(keep[0].get("if"), "steps.verdict.outputs.upload == 'true'")
+        self.assertEqual(keep[0]["with"]["name"], "${{ steps.verdict.outputs.name }}")
+        self.assertEqual(keep[0]["with"].get("retention-days"), 90)
+        landed = ci["landed-tree"]
+        self.assertIn("github.ref == 'refs/heads/main'", str(landed.get("if", "")))
+        self.assertTrue(any("scripts/pipeline/landed_tree.py" in str(s.get("run", ""))
+                            for s in steps_of(landed)))
+
+    def test_only_a_release_branch_of_this_repository_runs_the_release_legs(self) -> None:
+        ci = jobs(workflow(CI))
+        for name in RELEASE_MODE_JOBS:
+            self.assertIn("needs.lookup.outputs.mode == 'release'", str(ci[name].get("if", "")),
+                          f"ci.yml job {name!r} runs outside a release run")
+        self.assertIn("needs.lookup.outputs.mode == 'dev'", str(ci["rust"].get("if", "")))
+        self.assertIn("needs.lookup.outputs.mode == 'dev'", str(ci["definition"].get("if", "")),
+                      "a release pull request is asked for a contributor's definition")
+        dispatch = triggers(workflow(CI)).get("workflow_dispatch") or {}
+        self.assertEqual(((dispatch.get("inputs") or {}).get("release_legs") or {}).get("type"),
+                         "boolean")
+
+        repo = "owner/kanbanr"
+
+        def pr(head_ref: str, base_ref: str = "main", head_repo: str = repo) -> dict:
+            return {"pull_request": {"head": {"ref": head_ref, "repo": {"full_name": head_repo}},
+                                     "base": {"ref": base_ref}}}
+
+        self.assertEqual(lookup.mode(pr("release/v0.9.0"), "pull_request", repo, {}), "release")
+        self.assertEqual(lookup.mode(pr("release/v0.9.0", head_repo="someone/kanbanr"),
+                                     "pull_request", repo, {}), "dev", "a fork's release branch")
+        self.assertEqual(lookup.mode(pr("release/v0.9.0", base_ref="dev"), "pull_request", repo, {}),
+                         "dev", "a release branch into another base")
+        self.assertEqual(lookup.mode(pr("feat/x"), "pull_request", repo, {}), "dev")
+        self.assertEqual(lookup.mode({}, "push", repo, {}), "dev")
+        self.assertEqual(lookup.mode({}, "workflow_dispatch", repo, {"release_legs": True}), "release")
+        self.assertEqual(lookup.mode({}, "workflow_dispatch", repo, {"release_legs": "false"}), "dev")
+
+
+class ReleaseLegs(unittest.TestCase):
+    """R-4: each published target is built once, its tests run that build, and that build ships."""
+
+    def test_each_published_target_builds_once_tests_that_build_and_packages_it(self) -> None:
+        legs = jobs(workflow(CI))["release-legs"]
+        include = ((legs.get("strategy") or {}).get("matrix") or {}).get("include") or []
+        self.assertEqual({leg["target"] for leg in include}, PUBLISHED_TARGETS)
+        self.assertEqual(len({leg["os"] for leg in include}), 5,
+                         "each target should run on a runner of its own system and silicon")
+        steps = steps_of(legs)
+        runs = [str(s.get("run", "")) for s in steps]
+        builds = [i for i, r in enumerate(runs) if re.search(r"\bcargo build\b", r)]
+        self.assertEqual(len(builds), 1, "the release leg should build once")
+        self.assertIn("--release -p kanbanr-cli --target ${{ matrix.target }}", runs[builds[0]])
+
+        def at(pattern: str) -> int:
+            found = [i for i, r in enumerate(runs) if re.search(pattern, r)]
+            self.assertEqual(len(found), 1, f"expected one step running {pattern!r}")
+            return found[0]
+
+        stage = at(r"stage-binary\.sh stage ")
+        test = at(r"scripts/test\.sh")
+        check = at(r"stage-binary\.sh check ")
+        self.assertLess(builds[0], stage)
+        self.assertLess(stage, test, "the tests are built before the binary is staged")
+        self.assertLess(test, check)
+        for var in ("KANBANR_TEST_PROFILE=release", "KANBANR_TEST_TARGET=", "KANBANR_TEST_BIN="):
+            self.assertIn(var, runs[test])
+        self.assertIn("staged", runs[test].split("KANBANR_TEST_BIN=", 1)[1])
+        packages = [i for i, s in enumerate(steps) if str(s.get("name", "")).startswith("Package")]
+        self.assertEqual(len(packages), 2, "one package step for Unix, one for Windows")
+        for i in packages:
+            self.assertGreater(i, check, "a target is packaged before the staged copy was checked")
+            self.assertIn("staged/kanbanr", runs[i])
+            self.assertNotIn("release/kanbanr", runs[i], "the package takes the unstaged build")
+        upload = [s for s in steps if uses(s, "actions/upload-artifact")
+                  and str(s["with"]["name"]).startswith("release-")]
+        self.assertEqual(len(upload), 1)
+        self.assertEqual(upload[0]["with"]["name"], "release-${{ matrix.target }}")
 
 
 class Protection(unittest.TestCase):
