@@ -5,7 +5,7 @@ import { ErrorState, LoadingState, SeverityPill } from "../../ui";
 import { derivedLine, emptyLine, measureRows } from "../../releaseMeasures";
 
 /**
- * An open release's Measures section (FTR-127): the newest derived outcomes, O1 to O9, each with
+ * An open release's Measures section (FTR-127): the newest derived outcomes, O2 first, then O1, O3 to O9, each with
  * this release's target, the previous release's value and a pill against the target. Read only when
  * the row is open.
  */

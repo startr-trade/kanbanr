@@ -149,7 +149,7 @@ pub fn config_measures(
     Ok(())
 }
 
-/// The outcome table, O1 to O9 as the view orders them, and what goes under it.
+/// The outcome table, O2 first, then O1, O3 to O9, as the view orders them, and what goes under it.
 fn print_view(view: &MeasuresView, checks: bool) {
     let Some(run) = &view.run else {
         println!("No measures derived for {} yet.", view.version);

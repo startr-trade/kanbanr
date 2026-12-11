@@ -1564,7 +1564,8 @@ pub struct MeasuresView {
     pub targets: BTreeMap<String, f64>,
     pub previous: Option<PreviousMeasures>,
     pub quiet_checks: Vec<String>,
-    /// The nine outcomes as the page and the CLI show them, O1 to O9; empty with no derivation.
+    /// The nine outcomes as the page and the CLI show them, O2 first, then O1, O3 to O9; empty with
+    /// no derivation.
     pub rows: Vec<OutcomeRow>,
 }
 
@@ -1608,7 +1609,7 @@ fn hm(secs: i64) -> String {
     format!("{} h {:02} min", m / 60, m % 60)
 }
 
-/// The nine outcomes in order: key, name, target key, the target's unit, and the figure.
+/// The nine outcomes in the order shown, O2 (the number to watch) first, then O1, O3 to O9: key, name, target key, the target's unit, and the figure.
 #[allow(clippy::type_complexity)]
 fn outcome_table() -> Vec<(
     &'static str,
@@ -1618,16 +1619,6 @@ fn outcome_table() -> Vec<(
     fn(&Outcomes) -> Option<Figure>,
 )> {
     vec![
-        ("O1", "Person touches per release", "o1", "", |o| {
-            o.o1.as_ref().map(|x| Figure {
-                text: format!(
-                    "{} ({} recorded, {} pushes, {} unrecorded)",
-                    x.total, x.recorded, x.pushes, x.unrecorded
-                ),
-                n: x.total as f64,
-                measured: true,
-            })
-        }),
         ("O2", "Person touches per CI failure", "o2", "", |o| {
             let loops = o.o6.as_ref().map_or(1, |l| l.loops);
             o.o2.as_ref().map(|x| Figure {
@@ -1638,6 +1629,16 @@ fn outcome_table() -> Vec<(
                 },
                 n: x.touches as f64,
                 measured: loops > 0,
+            })
+        }),
+        ("O1", "Person touches per release", "o1", "", |o| {
+            o.o1.as_ref().map(|x| Figure {
+                text: format!(
+                    "{} ({} recorded, {} pushes, {} unrecorded)",
+                    x.total, x.recorded, x.pushes, x.unrecorded
+                ),
+                n: x.total as f64,
+                measured: true,
             })
         }),
         ("O3", "Log transfers through the session", "o3", "", |o| {
@@ -1752,7 +1753,7 @@ fn target_text(t: f64, unit: &str) -> String {
     }
 }
 
-/// The nine rows, O1 to O9, for `outcomes` against `targets`, beside the previous release's.
+/// The nine rows, O2 first, then O1, O3 to O9, for `outcomes` against `targets`, beside the previous release's.
 pub fn outcome_rows(
     outcomes: &Outcomes,
     targets: &BTreeMap<String, f64>,
@@ -2006,9 +2007,9 @@ mod tests {
         assert_eq!(all.last().unwrap().outcomes.o3, Some(2));
         let shown = view(&store, "demo", "v0.9.0").unwrap();
         assert_eq!(shown.run.unwrap().outcomes.o3, Some(2));
-        // The view orders the rows O1 to O9; an outcome not derived says so.
+        // The view orders the rows O2 first, then O1, O3 to O9; an outcome not derived says so.
         let keys: Vec<&str> = shown.rows.iter().map(|r| r.key.as_str()).collect();
-        assert_eq!(keys, ["O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "O9"]);
+        assert_eq!(keys, ["O2", "O1", "O3", "O4", "O5", "O6", "O7", "O8", "O9"]);
         assert_eq!(
             (shown.rows[2].value.as_str(), shown.rows[2].state.as_str()),
             ("2", NO_TARGET)
@@ -2991,7 +2992,7 @@ mod tests {
         );
     }
 
-    /// FTR-127 R-5: the rows run O1 to O9; an absent outcome is "not derived" whatever its target;
+    /// FTR-127 R-5: the rows run O2 first (touches per CI failure), then O1, O3 to O9; an absent outcome is "not derived" whatever its target;
     /// O2 and O6 with no closed fix loop have nothing to measure; targets and values carry the unit
     /// the Design gives them.
     #[test]
@@ -3027,7 +3028,7 @@ mod tests {
         let at = |k: &str| rows.iter().find(|r| r.key == k).unwrap();
         assert_eq!(
             rows.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(),
-            ["O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8", "O9"]
+            ["O2", "O1", "O3", "O4", "O5", "O6", "O7", "O8", "O9"]
         );
         assert_eq!(at("O1").state, WITHIN_TARGET);
         assert_eq!(at("O3").state, OVER_TARGET);

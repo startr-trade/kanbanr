@@ -1,6 +1,6 @@
 /**
  * The Releases page's Measures section, as pure formatting (FTR-127). The view orders and judges
- * the nine outcomes (O1 to O9), so the page and `kanbanr release measures` agree; this only names
+ * the nine outcomes (O2 first, then O1, O3 to O9), so the page and `kanbanr release measures` agree; this only names
  * each row's pill tone and fills the empty cells.
  */
 import { when } from "./agentScopes.ts";

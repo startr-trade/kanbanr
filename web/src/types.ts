@@ -933,7 +933,7 @@ export interface MeasuresView {
   targets: Record<string, number>;
   previous: { version: string; derived_at: string; outcomes: MeasureOutcomes } | null;
   quiet_checks: string[];
-  /** The nine outcomes as shown, O1 to O9, ordered and judged by the view. */
+  /** The nine outcomes as shown, O2 first, then O1, O3 to O9, ordered and judged by the view. */
   rows: OutcomeRow[];
 }
 

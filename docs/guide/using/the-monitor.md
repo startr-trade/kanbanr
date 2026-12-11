@@ -789,8 +789,8 @@ before pushing a public board", or "no system views: `<reason>`" when it saved n
 record shows nothing. It is text and a link to the folder, never a button. A closed row reads none of this.
 
 The body also has a **Measures** section (FTR-127), read when the row opens: a table of the nine
-release outcomes, O1 to O9 (O2, person touches per CI failure, is the number to watch). Each row
-shows the outcome's value and this release's target, each with its unit where it has one (`12 h`,
+release outcomes, **O2 (person touches per CI failure) first**, the number to watch, then O1 and O3
+to O9. Each row shows the outcome's value and this release's target, each with its unit where it has one (`12 h`,
 `90 min`), the previous measured release's value, and a pill: **within target**, **over target**,
 **no target** (none is set), **not derived** (a raw record it needs was missing; the value says so
 too) or **nothing to measure** (O2 and O6 when no fix loop closed in the release). The CLI prints
