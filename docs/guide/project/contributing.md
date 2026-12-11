@@ -152,13 +152,21 @@ test keeps the two in step.
   `/`-joined string without resolving them. Resolve both sides (`canonicalize`) or compare by
   `file_name()`; when both sides come from the same unresolved root, say so on the line or the
   line above: `// path-compare: ok, <reason>`.
+- A test that asserts a time budget (it compares a measured duration, `.elapsed()` say, in an
+  assertion) carries `// time-budget: <what is measured>` on the line directly above its
+  `#[test]`, and its full name goes into the filter of the time-budget override in
+  `api/.config/nextest.toml`, which asks for every test thread so nothing else runs while it
+  measures. A test that measures time without asserting a budget (a printed time, a lower bound)
+  carries `// time-budget: no, <reason>`. The `Budgets` check in
+  `scripts/tests/test_pipeline_practices.py` names an unmarked timed test and a marked one the
+  filter misses.
 
 | Class | What fails | Caught by |
 |---|---|---|
 | `unresolved-path` | a test compares a path it was given with the resolved path the product prints | the hosted-conditions leg; the path lint |
 | `crlf-checkout` | git's line-ending conversion changes the bytes a test wrote or expects | the hosted-conditions leg; the test `restore_to_head_ignores_autocrlf_and_leaves_the_board_clean` |
 | `cpu-count` | a test assumes the developer machine's CPU count | the hosted-conditions leg |
-| `fixed-time-budget` | a test asserts a fixed time that a slower runner exceeds | checklist: A test measures against the same machine's baseline, never a fixed time. |
+| `fixed-time-budget` | a test asserts a fixed time that a slower runner exceeds | the time-budget check (`Budgets`); checklist: A test measures against the same machine's baseline, never a fixed time. |
 | `watch-events-before-start` | a file watcher reports, after it starts, events its test's own setup produced | the pull request's macOS leg; checklist: A watcher test drains what its setup produced before it acts. |
 | `windows-folder-events` | Windows reports a folder as modified when a file in it changes | a run on a real Windows system before the release branch is pushed |
 | `windows-lock-holder` | Windows refuses to replace or remove a file another handle holds open | a run on a real Windows system before the release branch is pushed |
