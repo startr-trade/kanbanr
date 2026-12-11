@@ -2,7 +2,14 @@ name: Release
 
 # Runs when you push a version tag, e.g.  git tag v0.1.0 && git push origin v0.1.0
 #
-# Produces, for that tag:
+# It compiles and tests nothing (MNT-024). CI's release run, on the release pull request, built the
+# five targets once in the release profile, tested those builds, built the extension, the monitor
+# bundle, the SBOMs and the image, and attested every file; its `verified` check kept a marker
+# naming the tree and each file's sha256. Here the tag finds that run for the tagged tree, downloads
+# its files, checks their digests and attestation, and publishes them. A tag on a tree no release
+# run verified is refused, naming what to run.
+#
+# Publishes, for that tag:
 #   1. cross-platform `kanbanr` binaries attached to a GitHub Release, with the installers, the
 #      VS Code extension and the standalone monitor bundle (kanbanr-monitor-<tag>.tar.gz, FEAT-178)
 #   2. a multi-arch-capable Docker image pushed to GHCR (ghcr.io/startr-trade/kanbanr)
@@ -45,7 +52,7 @@ jobs:
     name: check the tag
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Reading CI's runs needs `actions: read` (FEAT-163); job-level permissions replace the
+    # Reading CI's runs and artifacts needs `actions: read`; job-level permissions replace the
     # workflow's, so the checkout's `contents: read` is restated.
     permissions:
       contents: read
@@ -53,6 +60,7 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
       prerelease: ${{ steps.check.outputs.prerelease }}
+      run_id: ${{ steps.verified.outputs.run_id }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -69,14 +77,6 @@ jobs:
             echo "::error::Merge the work into main, then tag the merged commit." >&2
             exit 1
           fi
-      # Nothing is built from a commit that has not passed CI on every platform (FEAT-163). v0.1.5
-      # was tagged while CI was still running on its commit, and published before CI failed on
-      # macOS. A run still in progress is waited for; a failure, or no run at all, refuses here.
-      - name: The tagged commit passed CI
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: sh scripts/release-ci-gate.sh
-
       - name: The tag is a semver that names the version being built
         id: check
         run: |
@@ -127,284 +127,57 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "::notice::releasing $tag (version $version)"
 
-  # ---- 0b. The dependency tier, before anything is built (MNT-007) ----
-  #
-  # deps.yml's proofs run on dependency changes and nightly; a release reruns them on the tagged
-  # commit, so an advisory published since the last nightly stops the release, not a user. A job
-  # that calls a reusable workflow cannot set timeout-minutes; deps.yml's own jobs carry theirs.
-  deps:
-    needs: tag
-    permissions:
-      contents: read
-    uses: ./.github/workflows/deps.yml
-
-  # ---- 1. Cross-platform CLI binaries ----------------------------------------
-  binaries:
-    needs: [tag, deps]
-    name: binary (${{ matrix.target }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Built on the OLDEST supported runner on purpose. A gnu target links the runner's
-          # glibc, and a binary linked against 2.39 (ubuntu-latest, 24.04) dies on Debian bookworm
-          # (2.36) with `libc.so.6: version GLIBC_2.39 not found`. 22.04 gives glibc 2.35, which
-          # runs on bookworm and everything newer. docker/Dockerfile learned this the hard way and
-          # says so in a comment; the release matrix walked straight into it anyway.
-          - os: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
-          # The installer maps Linux/aarch64 to this target, so it must exist or the one-liner
-          # dies on every ARM box — and ARM Linux is no longer a corner (Pi, ARM cloud, WSL).
-          - os: ubuntu-22.04-arm
-            target: aarch64-unknown-linux-gnu
-          - os: macos-15
-            target: aarch64-apple-darwin
-          # Intel macOS. `macos-13` was retired, and a job naming a runner label that no longer
-          # exists waits for one forever instead of failing; actionlint names the live labels.
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-          - os: windows-2025
-            target: x86_64-pc-windows-msvc
-    defaults:
-      run:
-        working-directory: api
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-
-      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-        with:
-          # rust-toolchain.toml's channel, named here too (test_pipeline_practices.Toolchain).
-          toolchain: "1.98.1"
-          targets: ${{ matrix.target }}
-
-      # The release builds on older images in the release profile, so CI's cache is not its cache:
-      # a key of its own per target, saving as before (MNT-007, Q2).
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: "api"
-          shared-key: release-${{ matrix.target }}
-
-      # Vendored libgit2 + OpenSSL build deps (compiled from source).
-      - name: Install build deps (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y cmake make perl gcc
-      - name: Install build deps (macOS)
-        if: runner.os == 'macOS'
-        run: brew install cmake
-
-      # The monitor is baked into the binary (FEAT-084), so the web build comes FIRST — otherwise
-      # `build.rs` finds no web/dist, embeds nothing, and the release ships an executable whose
-      # only symptom is a blank page. The size check below is what stops that shipping silently.
-      - name: Build the web monitor
-        working-directory: web
-        run: npm ci && npm run build
-
-      # Stamp the commit this release was built from, so `kanbanr --version` names the same SHA
-      # the GitHub release page shows (FEAT-088). Passed explicitly rather than left to build.rs's
-      # `git rev-parse`, because a shallow or exported checkout can leave that answering "unknown"
-      # and a provenance string that silently degrades is worse than none.
-      - name: Build CLI
+      # Nothing is published from a tree no release run verified (FEAT-163, MNT-024). v0.1.5 was
+      # published while CI was failing on macOS; now the files themselves come from the run that
+      # tested them, found by the tagged commit's tree.
+      - name: A release run verified the tagged tree
+        id: verified
         env:
-          KANBANR_GIT_SHA: ${{ github.sha }}
-        run: cargo build --locked --release -p kanbanr-cli --target ${{ matrix.target }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: python3 scripts/pipeline/promote.py find --version "$VERSION"
 
-      # The binary must be able to say which build it is. A release whose binaries report "unknown"
-      # cannot be matched against the release page, which is the whole point of stamping it.
-      - name: The binary names the commit it was built from
-        shell: bash
-        run: |
-          set -eu
-          bin="target/${{ matrix.target }}/release/kanbanr"
-          [ -f "$bin" ] || bin="$bin.exe"
-          # Cross-built targets may not run here; only check when the host can execute it.
-          if "$bin" --version >/dev/null 2>&1; then
-            v="$("$bin" --version)"
-            echo "$v"
-            echo "$v" | grep -q "${GITHUB_SHA:0:12}" \
-              || { echo "::error::--version does not name this commit: $v" >&2; exit 1; }
-            case "$v" in
-              *dirty*|*unknown*)
-                echo "::error::a release binary must not report a dirty or unknown build: $v" >&2
-                exit 1 ;;
-            esac
-          else
-            echo "not executable on this runner (cross-build) — skipped"
-          fi
-
-      # Looked for, not sized (FEAT-172): the asset table names every web/dist file, and the largest
-      # script's text is not in the binary raw (FEAT-084/R-5). Size bounds went stale as code grew.
-      - name: Check the monitor is embedded, and compressed
-        shell: bash
-        run: ../scripts/check-embedded-monitor.sh "target/${{ matrix.target }}/release/kanbanr" ../web/dist
-
-      - name: Package (Unix)
-        if: runner.os != 'Windows'
-        run: |
-          bin="target/${{ matrix.target }}/release/kanbanr"
-          tar -C "$(dirname "$bin")" -czf "kanbanr-${{ github.ref_name }}-${{ matrix.target }}.tar.gz" kanbanr
-      - name: Package (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $bin = "target/${{ matrix.target }}/release/kanbanr.exe"
-          Compress-Archive -Path $bin -DestinationPath "kanbanr-${{ github.ref_name }}-${{ matrix.target }}.zip"
-
-      # Staged as an artifact rather than pushed straight to the release, so ONE later job can see
-      # every asset at once and checksum them together. SHA256SUMS computed per-leg would be five
-      # files that each cover a fifth of the release, which is not what a verifier expects.
-      # `SHA256SUMS` covers the ARCHIVES, so it cannot answer "is the binary I am running the
-      # current one?" — the running binary is the extracted file, not the tarball. Publishing the
-      # binary's own hash keeps `self-update --check` cheap: two small files instead of a
-      # multi-megabyte download to answer a question (FEAT-088).
-      - name: Publish the binary's own checksum
-        shell: bash
-        run: |
-          set -eu
-          bin="target/${{ matrix.target }}/release/kanbanr"
-          [ -f "$bin" ] || bin="$bin.exe"
-          out="kanbanr-${{ github.ref_name }}-${{ matrix.target }}.bin.sha256"
-          if command -v sha256sum >/dev/null; then
-            sha256sum "$bin" | awk '{print $1}' > "$out"
-          else
-            shasum -a 256 "$bin" | awk '{print $1}' > "$out"
-          fi
-          cat "$out"
-
-      - name: Stage the archive
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: dist-${{ matrix.target }}
-          path: |
-            api/kanbanr-${{ github.ref_name }}-${{ matrix.target }}.tar.gz
-            api/kanbanr-${{ github.ref_name }}-${{ matrix.target }}.zip
-            api/kanbanr-${{ github.ref_name }}-${{ matrix.target }}.bin.sha256
-          if-no-files-found: ignore
-
-  # ---- 1b. The release itself: archives + installers + SHA256SUMS -----------
+  # ---- 1. The release: the verified run's files, checked, then published --------------------
   # The INSTALLERS ship as release assets, so the documented one-liner is served from the
-  # release-download host rather than raw.githubusercontent.com — which rate-limits, and which,
-  # being a CDN of the default branch, would hand out an installer that may not match the release
-  # it is installing. From here the script and the binaries it fetches are one artifact set,
-  # versioned together.
-  # ---- 1a'. The VS Code extension, packaged from the tag (FEAT-152) -------------
-  # Attached to the release beside the binaries, so SHA256SUMS covers it and a VS Code user can
-  # install it with `code --install-extension`; Open VSX gets the same file, further down.
-  vscode:
-    name: VS Code extension
-    needs: [tag, deps]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: editor/vscode
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: editor/vscode/package-lock.json
-      - name: Install the extension's dependencies
-        run: npm ci
-      - name: Package the extension
-        env:
-          VERSION: ${{ needs.tag.outputs.version }}
-        run: npm run package -- -o "kanbanr-vscode-${VERSION}.vsix"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: dist-vscode
-          path: editor/vscode/kanbanr-vscode-*.vsix
-          if-no-files-found: error
-
-  # ---- 1a''. The monitor as a standalone static bundle (FEAT-178) ----------------
-  # The monitor the binaries embed, built once from the same commit and lockfile, with relative
-  # asset paths and the standalone config.json (read-only, hash routing). A host unpacks it, points
-  # config.json at a daemon's read API and serves the folder; no kanbanr needed to view a board.
-  monitor:
-    name: monitor bundle
-    needs: [tag, deps]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Build the monitor
-        working-directory: web
-        run: npm ci && npm run build
-      - name: Pack the monitor bundle
-        run: scripts/pack-monitor-bundle.sh web/dist "kanbanr-monitor-${{ github.ref_name }}.tar.gz"
-      # Checked before it is staged (release::ui_bundle_attached): relative assets that exist, and
-      # a config.json naming the API — an archive that fails here would be a blank page on a host.
-      - name: Check the monitor bundle
-        run: scripts/check-monitor-bundle.sh "kanbanr-monitor-${{ github.ref_name }}.tar.gz"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: dist-monitor
-          path: kanbanr-monitor-${{ github.ref_name }}.tar.gz
-          if-no-files-found: error
-
+  # release-download host and the script and the binaries it fetches are one set, versioned together.
   release:
     name: publish the release
-    needs: [binaries, vscode, monitor]
+    needs: tag
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # Narrower than the workflow's, plus what an attestation needs: the OIDC token the build
-    # identity is signed with, and the right to store the attestation (MNT-004).
     permissions:
       contents: write
-      id-token: write
-      attestations: write
+      actions: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
+          name: release-assets
           path: staged
-          pattern: dist-*
-          merge-multiple: true
+          run-id: ${{ needs.tag.outputs.run_id }}
+          github-token: ${{ github.token }}
 
-      - name: Stage the installers beside the binaries
-        run: cp scripts/install.sh scripts/install.ps1 staged/
+      # Every file is one the verified run's marker lists, with the sha256 it recorded; SHA256SUMS
+      # lists exactly those.
+      - name: The files are the ones the verified run recorded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.tag.outputs.version }}
+        run: python3 scripts/pipeline/promote.py verify --version "$VERSION" staged
 
-      # What is inside the release, from the lockfiles (MNT-004). Built before SHA256SUMS so the
-      # checksums list the SBOMs, and before the attestation so that covers them.
-      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
-        with:
-          toolchain: "1.98.1"
-      - uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
-        with:
-          tool: cargo-cyclonedx@0.5.10
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 22
-      - name: Build the SBOMs
-        run: scripts/make-sbom.sh "$GITHUB_REF_NAME" staged
-
-      # Bare filenames — no `./` prefix, no directories — so a consumer can run
-      # `sha256sum --ignore-missing -c SHA256SUMS` from the directory it downloaded into, which is
-      # exactly what scripts/install.sh does.
-      - name: Compute SHA256SUMS
-        working-directory: staged
+      # Each file's attestation names this repository's CI workflow as its builder (MNT-004).
+      - name: Each file's attestation names this repository's CI
+        if: vars.ATTEST_RELEASE != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          rm -f SHA256SUMS
-          sha256sum -- * > ../SHA256SUMS
-          mv ../SHA256SUMS .
-          cat SHA256SUMS
-
-      # A signed statement of which repository, commit and workflow built each asset (MNT-004).
-      # Switched off with the repository variable ATTEST_RELEASE=false, for a fork on a plan that
-      # cannot attest; the notes then say so.
-      - name: Attest the release assets
-        if: vars.ATTEST_RELEASE != 'false'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: staged/*
+          cd staged
+          for f in *; do
+            [ "$f" = SHA256SUMS ] && continue
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml"
+          done
 
       # The release page opens with the notes written for it (FEAT-154); GitHub's generated list of
       # commits and contributors follows. Links between docs pages are made absolute, because on
@@ -451,6 +224,9 @@ jobs:
     name: publish the extension to Open VSX
     needs: [tag, release]
     if: ${{ vars.PUBLISH_OPENVSX == 'true' }}
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -465,10 +241,13 @@ jobs:
           cache-dependency-path: editor/vscode/package-lock.json
       - name: Install the extension's dependencies
         run: npm ci
+      # The extension the verified run packaged and the release just published.
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: dist-vscode
+          name: release-assets
           path: editor/vscode/dist
+          run-id: ${{ needs.tag.outputs.run_id }}
+          github-token: ${{ github.token }}
       - name: Publish to Open VSX
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
@@ -566,109 +345,64 @@ jobs:
         shell: pwsh
         run: ./scripts/verify-install.ps1
 
-  # ---- 2. Docker image to GHCR ----------------------------------------------
+  # ---- 2. The image to GHCR: the one the verified run built, checked and scanned -----------------
   image:
     name: docker image (GHCR)
-    needs: [tag, deps]
+    needs: [tag, release]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
       packages: write
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: image-oci
+          run-id: ${{ needs.tag.outputs.run_id }}
+          github-token: ${{ github.token }}
       - name: Log in to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Lowercase image name
-        id: img
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      # The build context has no .git, so the commit and its date are handed in (FEAT-144).
-      - name: The commit and its date, for the image's --version
-        id: stamp
-        run: echo "date=$(git log -1 --format=%cd --date=short)" >> "$GITHUB_OUTPUT"
-      # The image is scanned BEFORE it is pushed (FEAT-130/R-4): a HIGH or CRITICAL finding that has
-      # a fix stops the release here, instead of a separate job rebuilding the image later only to
-      # report on one already published. Findings with no fix are reported, not blocking — the
-      # base image's own release is the fix, and .trivyignore.yaml time-boxes any we accept.
-      - name: Build for scanning
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: docker/Dockerfile
-          push: false
-          load: true
-          tags: kanbanr:scan
-          # The cooked dependency layer is reused across releases, but the package layer is not:
-          # KANBANR_APT_REFRESH changes on every run and re-run (MNT-006), so the image gets today's
-          # package fixes. Both builds pass the same value, so the push reuses the layer scanned (DEF-118).
-          cache-from: type=gha,scope=image
-          cache-to: type=gha,scope=image,mode=max
-          build-args: |
-            KANBANR_GIT_SHA=${{ github.sha }}
-            KANBANR_BUILD_DATE=${{ steps.stamp.outputs.date }}
-            KANBANR_APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
-
-      # A binary that cannot say which build it is, or lacks the skill the archives carry, is not pushed.
-      - name: The image's kanbanr is the released program (its commit, date and skill)
-        run: scripts/check-image.sh kanbanr:scan "$GITHUB_SHA"
-
-      # Its own HEALTHCHECK must pass: docker and compose act on it (DEF-079).
-      - name: The image reports a serving monitor healthy
-        run: scripts/check-image-health.sh kanbanr:scan
-
-      - name: Scan the image before it is pushed
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: image
-          image-ref: kanbanr:scan
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          format: table
-          trivyignores: .trivyignore.yaml
-
-      # The builder's own SBOM and max-mode provenance travel with the image (MNT-004). The scan
-      # build above keeps neither: a loaded image cannot hold attestations.
-      - name: Build & push
+      # `latest` is deliberately conditional: a pre-release must not become what an unqualified
+      # `docker pull` gives you.
+      - name: Load the verified image and push it
         id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: docker/Dockerfile
-          push: true
-          sbom: true
-          provenance: mode=max
-          cache-from: type=gha,scope=image
-          cache-to: type=gha,scope=image,mode=max
-          build-args: |
-            KANBANR_GIT_SHA=${{ github.sha }}
-            KANBANR_BUILD_DATE=${{ steps.stamp.outputs.date }}
-            KANBANR_APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
-          # `latest` is deliberately conditional: a pre-release must not become what an
-          # unqualified `docker pull` gives you.
-          tags: |
-            ${{ steps.img.outputs.name }}:${{ github.ref_name }}
-            ${{ needs.tag.outputs.prerelease == 'false' && format('{0}:latest', steps.img.outputs.name) || '' }}
+        env:
+          PRERELEASE: ${{ needs.tag.outputs.prerelease }}
+        run: |
+          set -eu
+          name="ghcr.io/${GITHUB_REPOSITORY,,}"
+          loaded="$(docker load -i image.oci.tar | sed -n 's/^Loaded image[^:]*: //p' | tail -n1)"
+          [ -n "$loaded" ] || { echo "::error::image.oci.tar loaded no image" >&2; exit 1; }
+          docker tag "$loaded" "$name:$GITHUB_REF_NAME"
+          docker push "$name:$GITHUB_REF_NAME"
+          if [ "$PRERELEASE" = false ]; then
+            docker tag "$loaded" "$name:latest"
+            docker push "$name:latest"
+          fi
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$name:$GITHUB_REF_NAME" | sed 's/.*@//')"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "pushed $name@$digest"
 
       - name: Attest the image
         if: vars.ATTEST_RELEASE != 'false'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ${{ steps.img.outputs.name }}
+          subject-name: ${{ steps.push.outputs.name }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
   # ---- 3. Publish the standalone library to crates.io (optional) ------------
   crates:
     name: publish the standalone libraries to crates.io
-    needs: [tag, deps]
+    needs: [tag, release]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # Only runs once the repo variable PUBLISH_CRATES is `true`; it then needs the
@@ -701,13 +435,14 @@ jobs:
       # release ships quietly.
       #
       # The token goes through CARGO_REGISTRY_TOKEN rather than `--token`, which cargo now warns
-      # is deprecated.
+      # is deprecated. --no-verify: the tree was built and tested by the verified run, and the tag
+      # compiles nothing (MNT-024).
       - name: Publish ears-classifier
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
           set -eu
-          if out="$(cargo publish --locked -p ears-classifier 2>&1)"; then
+          if out="$(cargo publish --locked --no-verify -p ears-classifier 2>&1)"; then
             echo "$out"
             echo "::notice::ears-classifier published."
           else
@@ -727,7 +462,7 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
           set -eu
-          if out="$(cargo publish --locked -p mermaid-lint 2>&1)"; then
+          if out="$(cargo publish --locked --no-verify -p mermaid-lint 2>&1)"; then
             echo "$out"
             echo "::notice::mermaid-lint published."
           else

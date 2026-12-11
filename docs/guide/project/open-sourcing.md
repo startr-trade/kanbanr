@@ -190,7 +190,15 @@ content** and your **publish credentials**:
 - [x] **[`ci.yml`](https://github.com/startr-trade/kanbanr/blob/main/.github/workflows/ci.yml)** on a push to `main` and on pull requests (one
       run per change; a newer run cancels an older one): `cargo fmt --check`,
       `cargo clippy -- -D warnings`, `cargo test --workspace`, and `npm ci && npm run build` for the
-      web, with cargo + vendored-libgit2/openssl caching.
+      web, with cargo + vendored-libgit2/openssl caching. A tree an earlier green run of the same
+      pipeline verified is not run again, and the job `verified` is the one required check
+      ([contributing](contributing.md#how-a-change-reaches-main)).
+- [x] **Main moves only to a verified commit.** A release lands by pushing `release/v<version>`,
+      opening its pull request into main (which runs the release legs), and, once its run is
+      green, fast-forwarding main to that same commit. Set main's protection once with
+      `scripts/pipeline/protect-main.sh --apply <owner>/<repo>` (without `--apply` it prints the
+      request): the `verified` check required, linear history, no force push and no deletion,
+      enforced for administrators, no pull request required.
 - [x] **Run everything locally first: `make ci`.** It runs every CI check that can run off GitHub,
       reading each step from the workflow files, and lists what only GitHub can verify (the macOS
       and Windows legs, uploads, publishing). Nothing should reach the public repository that
@@ -198,9 +206,10 @@ content** and your **publish credentials**:
 - [x] **Security scanning** (FEAT-130): [`codeql.yml`](https://github.com/startr-trade/kanbanr/blob/main/.github/workflows/codeql.yml) (Rust,
       TypeScript and the workflows themselves) and [`trivy.yml`](https://github.com/startr-trade/kanbanr/blob/main/.github/workflows/trivy.yml)
       (dependencies, committed secrets, the Dockerfile) on `main`, on pull requests and weekly,
-      reporting to the Security tab; `release.yml` scans the image before pushing it and stops on a
-      fixable HIGH or CRITICAL finding; ci.yml's `supply-chain` job fails on a disallowed licence
-      or a known vulnerability (`cargo deny`, `cargo audit`, `npm audit`). Locally: `make audit`,
+      reporting to the Security tab; the release pull request's run scans the image it builds and
+      stops on a fixable HIGH or CRITICAL finding, so nothing unscanned can be pushed; deps.yml's
+      `supply-chain` job fails on a disallowed licence or a known vulnerability (`cargo deny`,
+      `cargo audit`, `npm audit`). Locally: `make audit`,
       `make scan-deps`, `make scan-image`, `make codeql`. Code-scanning uploads need a public
       repository on the free plan, so they are skipped until it is public.
 - [x] **Suppressions are time-boxed.** A scanner finding with no reachable fix goes in
@@ -215,16 +224,24 @@ content** and your **publish credentials**:
       until a maintainer has read it; and consider requiring code-scanning results in the `main`
       ruleset once the first scans are clean.
 - [x] **Cross-platform matrix** (ubuntu/macos/windows) for `cargo test` — already in `ci.yml`.
-- [x] **Image build + GHCR push on tags** — handled by [`release.yml`](https://github.com/startr-trade/kanbanr/blob/main/.github/workflows/release.yml)
+- [x] **Image build on the release pull request, GHCR push on tags** — the image is built, checked
+      and scanned once by `ci.yml`'s release run and pushed unchanged by
+      [`release.yml`](https://github.com/startr-trade/kanbanr/blob/main/.github/workflows/release.yml)
       (see §5), so a separate `docker.yml` isn't needed.
 - [ ] (Optional) Add the `#[ignore]`d Docker smoke test (`make itest`) to CI.
 
 ## 5. Versioning & releases
 
 - [x] **SemVer + [`CHANGELOG.md`](https://github.com/startr-trade/kanbanr/blob/main/CHANGELOG.md)** (Keep a Changelog format) in place.
-- [x] **[`release.yml`](https://github.com/startr-trade/kanbanr/blob/main/.github/workflows/release.yml)** triggered on `v*` tags does it all:
-      builds cross-platform `kanbanr` binaries (linux/macos-arm/macos-x86/windows) and attaches them
-      to a GitHub Release, and pushes the **Docker image to GHCR** (`ghcr.io/startr-trade/kanbanr`).
+- [x] **Built and tested once, published by the tag.** The release pull request's CI run builds the
+      five targets (Linux x64 and arm64, macOS arm64 and x64, Windows x64) in the release profile,
+      each on its own system, runs the tests against the binary it ships, and keeps every release
+      file with its sha256 and an attestation. **[`release.yml`](https://github.com/startr-trade/kanbanr/blob/main/.github/workflows/release.yml)**,
+      triggered on `v*` tags, compiles nothing: it finds that run by the tagged commit's tree,
+      checks each file's sha256 against the run's marker and its attestation against this
+      repository's `ci.yml`, attaches the files to a GitHub Release, and pushes the run's **Docker
+      image to GHCR** (`ghcr.io/startr-trade/kanbanr`). A tag on a tree no release run verified is
+      refused, naming what to run.
 - [x] **kanbanr is not published to crates.io.** A published crate cannot carry the built monitor
       (ADR-0009), so kanbanr ships only as the release archives, the `install.sh` / `install.ps1`
       installers and the GHCR image; from source, `make install` builds the web assets first.
@@ -236,7 +253,8 @@ content** and your **publish credentials**:
       `main`, so merge first, then tag the merged commit. The docs site deploys only from `main`
       as well. Once the repository is public, add a tag ruleset for `v*` that lets only
       `kanbanr-maintainers` create or delete release tags.
-- [ ] **Cut the first release:** `git tag v0.1.0 && git push origin v0.1.0`, then verify the Release
+- [ ] **Cut the first release:** land `release/v0.1.0` as above, then
+      `git tag v0.1.0 && git push origin v0.1.0`, and verify the Release
       assets + the GHCR image appear. Move the `[0.1.0]` section in the changelog from *Unreleased*
       to dated.
 - [x] **Ship the VS Code extension** ([`../editor/vscode/`](https://github.com/startr-trade/kanbanr/tree/main/editor/vscode)): every release attaches

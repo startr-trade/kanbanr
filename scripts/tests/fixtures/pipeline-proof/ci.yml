@@ -1,0 +1,199 @@
+name: CI
+
+# The proof pipeline (MNT-024): the jobs of the repository's ci.yml, with the same lookup, the same
+# landed-tree check and the same required check, each build or test leg a one-line step.
+# test_pipeline_hosted copies it to .github/workflows/ci.yml of a private scratch repository, with
+# scripts/pipeline/, so the hosted service's own behaviour is proved in minutes: the required check
+# on a pushed commit, the fast-forward, the skip of a verified tree, an altered landing.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_legs:
+        description: Run the release legs
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lookup:
+    name: lookup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      mode: ${{ steps.lookup.outputs.mode }}
+      hit: ${{ steps.lookup.outputs.hit }}
+      run_id: ${{ steps.lookup.outputs.run_id }}
+      run_url: ${{ steps.lookup.outputs.run_url }}
+      tree: ${{ steps.lookup.outputs.tree }}
+      commit: ${{ steps.lookup.outputs.commit }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Has an earlier run verified this tree
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/pipeline/lookup.py
+
+  checks:
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "checks leg"
+
+  rust:
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "rust leg"
+
+  definition:
+    needs: lookup
+    if: github.event_name == 'pull_request' && needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "definition leg"
+
+  web:
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "web leg"
+
+  vscode:
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "vscode leg"
+
+  installers:
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "installers leg"
+
+  workflows:
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "workflows leg"
+
+  release-legs:
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: mkdir -p dist && echo "the release leg's binary" > dist/kanbanr-proof.tar.gz
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: release-proof
+          path: dist/*
+
+  release-extras:
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "release extras leg"
+
+  deps:
+    needs: lookup
+    if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "deps leg"
+
+  attest:
+    needs: [lookup, release-legs, release-extras, deps, checks, web, vscode, installers, workflows]
+    if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          path: assets
+          pattern: release-*
+          merge-multiple: true
+      - working-directory: assets
+        run: sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS . && cat SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: release-assets
+          path: assets/*
+
+  landed-tree:
+    needs: lookup
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.lookup.outputs.hit != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit }}
+      - name: The landed tree is the verified tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/pipeline/landed_tree.py
+
+  verified:
+    name: verified
+    if: always()
+    needs: [lookup, checks, rust, definition, web, vscode, installers, workflows, release-legs, release-extras, deps, attest, landed-tree]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.lookup.outputs.commit || github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: needs.lookup.outputs.mode == 'release' && needs.lookup.outputs.hit != 'true' && needs.attest.result == 'success'
+        with:
+          name: release-assets
+          path: release-assets
+      - name: The tree is verified
+        id: verdict
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: python3 scripts/pipeline/verified.py --assets release-assets --out verified
+      - name: Keep the marker
+        if: steps.verdict.outputs.upload == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: ${{ steps.verdict.outputs.name }}
+          path: verified/verified.json
+          retention-days: 1

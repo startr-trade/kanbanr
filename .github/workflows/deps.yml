@@ -40,12 +40,20 @@ on:
     # Nightly, off the hour (UTC).
     - cron: "23 2 * * *"
   workflow_dispatch:
+  # CI's release run calls it (MNT-024), naming the commit its lookup verified: on a pull request
+  # that is the head, not the merge commit the service makes. Empty everywhere else: the default.
   workflow_call:
+    inputs:
+      ref:
+        description: The commit to check out (empty for the event's own)
+        type: string
+        default: ""
 
 # A newer run for the same pull request makes the older one pointless; a nightly, a push to main
-# or a release's call always finishes.
+# or a release's call always finishes. A call from CI names CI (the caller's github.workflow), so it
+# never shares a group with, and is never cancelled by, this workflow's own run on the same change.
 concurrency:
-  group: deps-${{ github.ref }}-${{ github.event_name }}
+  group: deps-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -67,6 +75,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ inputs.ref }}
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           toolchain: "1.98.1"
@@ -110,6 +120,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: The CLI links a TLS backend
         working-directory: api
@@ -133,6 +145,8 @@ jobs:
         working-directory: api
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable

@@ -4,8 +4,34 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+/// The program under test: the one `KANBANR_TEST_BIN` names when it is set (the release legs run
+/// the staged release binary, the one that ships; MNT-024), else the one cargo built.
 fn cli() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_kanbanr"))
+    program_from(std::env::var_os("KANBANR_TEST_BIN"))
+}
+
+fn program_from(test_bin: Option<std::ffi::OsString>) -> PathBuf {
+    match test_bin {
+        Some(path) if !path.is_empty() => PathBuf::from(path),
+        _ => PathBuf::from(env!("CARGO_BIN_EXE_kanbanr")),
+    }
+}
+
+#[test]
+fn the_tests_run_the_program_kanbanr_test_bin_names() {
+    let staged = std::env::temp_dir().join("kanbanr-staged").join("kanbanr");
+    assert_eq!(program_from(Some(staged.clone().into_os_string())), staged);
+    let built = PathBuf::from(env!("CARGO_BIN_EXE_kanbanr"));
+    assert_eq!(program_from(None), built);
+    assert_eq!(program_from(Some(std::ffi::OsString::new())), built);
+    match std::env::var_os("KANBANR_TEST_BIN") {
+        Some(named) if !named.is_empty() => assert_eq!(cli(), PathBuf::from(named)),
+        _ => assert_eq!(cli(), built),
+    }
+    // The program named is the one that runs: it answers for itself.
+    let out = Command::new(cli()).arg("--version").output().expect("run the program under test");
+    assert!(out.status.success(), "{} --version failed", cli().display());
+    assert!(String::from_utf8_lossy(&out.stdout).contains("kanbanr"));
 }
 
 #[test]

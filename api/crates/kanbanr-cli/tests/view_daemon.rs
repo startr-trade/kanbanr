@@ -6,8 +6,17 @@ use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
+/// The program under test: the one `KANBANR_TEST_BIN` names when it is set (the release legs run
+/// the staged release binary, the one that ships; MNT-024), else the one cargo built.
 fn cli() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_kanbanr"))
+    program_from(std::env::var_os("KANBANR_TEST_BIN"))
+}
+
+fn program_from(test_bin: Option<std::ffi::OsString>) -> PathBuf {
+    match test_bin {
+        Some(path) if !path.is_empty() => PathBuf::from(path),
+        _ => PathBuf::from(env!("CARGO_BIN_EXE_kanbanr")),
+    }
 }
 
 /// A port no other test in this binary will be handed (FEAT-165). The tests here run in parallel,

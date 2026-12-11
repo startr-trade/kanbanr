@@ -275,6 +275,41 @@ above is the one that ran. That is the whole shape: a reason, a requirement, a t
    definition has a **green** test.
 6. Open a PR; fill in the template, definition included; link any issue.
 
+## How a change reaches main
+
+CI's first job, `lookup`, asks whether an earlier green run of the same pipeline (the same
+workflow files and `scripts/pipeline/`) already verified the commit's tree. If one did, nothing is
+built or tested again. Otherwise the jobs run, and the last job, **`verified`**, decides: it is
+green when every job the run needed passed, and it then keeps a small marker (the artifact
+`verified-<mode>-<tree>`) that later runs and the release find. `verified` is the one check main
+requires.
+
+Your pull request runs the dev-profile checks: formatting, clippy and the OpenAPI document once,
+the tests on Linux, macOS and Windows, the monitor, the extension, the installers and the
+workflows. The maintainers' work lands differently: items merge locally into a release branch,
+and only that branch is pushed. A pull request from `release/v<version>` into main runs the
+**release legs** as well: each of the five published targets is built once in the release
+profile on its own system and silicon, the binary is staged, the whole test suite runs against
+that staged binary, a check proves the staged binary did not change, and the staged binary is
+packaged. The extension, the monitor bundle, the installers, the SBOMs and the image are built
+beside them, the dependency proofs run, and every file is listed in `SHA256SUMS` and attested.
+A release branch must contain main before its pull request runs, so the tree that run tests is
+the tree main will have.
+
+When that run is green, main is fast-forwarded to the same commit and pushed; the pull request
+closes as merged. Main's protection (`scripts/pipeline/protect-main.sh` prints it) requires the
+`verified` check, a linear history and no force push, for administrators too, so main only ever
+takes a commit a run verified. The push to main finds the tree verified and runs nothing, and a
+`landed-tree` job fails the run on main, naming both trees and the pull request, if the tree that
+landed is not the tree the release pull request verified (a squash or a rebase over a main that
+moved). The tag then publishes that run's files, compiling nothing
+([hosting](../using/hosting.md#how-a-release-is-built-and-verified)).
+
+`make ci` runs the Linux x64 release leg as CI writes it, so locally the tests run against the
+staged release binary as well as the dev build. `scripts/test.sh` takes
+`KANBANR_TEST_PROFILE=release` and `KANBANR_TEST_TARGET=<triple>`, and the tests that run the
+program run the one `KANBANR_TEST_BIN` names (an absolute path) when it is set.
+
 ## Licensing of contributions
 
 kanbanr is dual-licensed **MIT OR Apache-2.0** (see [LICENSE-MIT](https://github.com/startr-trade/kanbanr/blob/main/LICENSE-MIT) and
