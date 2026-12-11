@@ -400,6 +400,43 @@ fn a_release_recorded_from_history_is_shipped_on_its_own_date() {
     let line = list.lines().find(|l| l.contains("v0.3.0")).unwrap_or("");
     assert!(line.contains("shipped 2026-04-21"), "{list}");
     assert!(line.contains("from history"), "{list}");
+    // It ran no stage, says so, and lists none as done; it names where it was recorded from.
+    assert!(
+        list.contains("Recorded from history: no release stages were run."),
+        "{list}"
+    );
+    assert!(!list.contains("done"), "{list}");
+    assert!(
+        list.contains("recorded from owner/shop@v0.3.0 (github)"),
+        "{list}"
+    );
+    // The provenance is kept: the source, stamped with the import's time and keyed.
+    assert_eq!(r["source"]["system"], "github");
+    assert_eq!(r["source"]["ref"], "owner/shop@v0.3.0");
+    assert_eq!(r["source"]["key"], "github:owner/shop@v0.3.0");
+    assert_eq!(r["source"]["imported_at"], r["recorded_at"]);
+    let listed: serde_json::Value =
+        serde_json::from_str(&s.ok(&["--json", "release", "list"])).unwrap();
+    let row = listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["version"] == "v0.3.0")
+        .unwrap();
+    assert_eq!(row["source"]["key"], "github:owner/shop@v0.3.0");
+    // Rerunning the part is safe: the items and the release are skipped, none is added twice.
+    let commits = s.commits();
+    let again = s.import("p1-again", HISTORY);
+    assert!(
+        again.contains("0 item(s), 0 move(s), 0 release(s) from history"),
+        "{again}"
+    );
+    let yaml = std::fs::read_to_string(s.board.join("projects/shop/releases.yaml")).unwrap();
+    let after: serde_json::Value = kanbanr_core::yaml::from_str(&yaml).unwrap();
+    assert_eq!(after.as_array().unwrap().len(), 1, "{yaml}");
+    assert!(commits <= s.commits());
+    let items = s.ok(&["feature", "list"]);
+    assert!(!items.contains("FEAT-003"), "{items}");
 
     // An item not finished, or not imported, cannot be in it; a version that exists is refused.
     let err = s.import_refused(

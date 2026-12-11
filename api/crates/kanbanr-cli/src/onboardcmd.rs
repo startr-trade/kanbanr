@@ -42,6 +42,12 @@ pub fn first_commit_date(dir: &Path, data_dir: &Path) -> Option<String> {
 fn describe(r: &Value) -> String {
     let s = |k: &str| r[k].as_str().unwrap_or("").to_string();
     match s("op").as_str() {
+        "release.record" if r["skipped"] == true => format!(
+            "  = skip {:<12} {} ({})",
+            "release.record",
+            s("version"),
+            s("reason")
+        ),
         "release.record" => format!(
             "  + {:<17} {} as {}, shipped {} (from history)",
             "release.record",

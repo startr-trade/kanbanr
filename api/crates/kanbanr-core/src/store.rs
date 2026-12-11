@@ -4025,9 +4025,23 @@ impl Store {
                             "an original date is taken only by the onboarding import".into(),
                         ));
                     };
+                    let now = o.now.clone();
+                    // A release already recorded from the same source is skipped, as a known
+                    // item is, so rerunning a part is safe; another source under its version is
+                    // still refused.
+                    if let Some(key) = crate::releases::history_source(&rec, &now).map(|s| s.key)
+                        && let Some(known) = o
+                            .releases
+                            .iter()
+                            .find(|r| r.source.as_ref().is_some_and(|s| s.key == key))
+                    {
+                        return Ok(serde_json::json!({
+                            "op": "release.record", "skipped": true, "reason": "already recorded",
+                            "version": known.version, "key": key,
+                        }));
+                    }
                     let codes: Vec<String> =
                         rec.items.iter().map(|c| resolve(&aliases, c)).collect();
-                    let now = o.now.clone();
                     let r = crate::releases::record_from_history_on(
                         o.releases,
                         &mut project,

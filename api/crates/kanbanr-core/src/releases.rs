@@ -118,6 +118,10 @@ pub struct Release {
     /// The tag the release shipped under, as recorded from history (FTR-131).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tag: String,
+    /// Where a release recorded from history was recorded from (FTR-131): the same provenance an
+    /// imported item keeps, `imported_at` the import's time and `key` `"{system}:{ref}"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<crate::models::Source>,
     /// Keys this version does not know, kept and written back unchanged, so an older binary never
     /// deletes what a newer one recorded (as `Cadence` does, FEAT-151).
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
@@ -844,10 +848,28 @@ pub(crate) fn record_from_history_on(
         tag_commit: rec.tag_commit.trim().to_string(),
         recorded_at: now.to_string(),
         tag: rec.tag.trim().to_string(),
+        source: history_source(rec, now),
         ..Release::default()
     };
     releases.push(release.clone());
     Ok(release)
+}
+
+/// The provenance a release recorded from history keeps (FTR-131): the op's source, stamped with
+/// the import's time, its key `"{system}:{ref}"` when not given.
+pub(crate) fn history_source(
+    rec: &crate::batch::ReleaseRecord,
+    now: &str,
+) -> Option<crate::models::Source> {
+    rec.source.clone().map(|mut src| {
+        if src.key.trim().is_empty() {
+            src.key = src.derive_key(&rec.version);
+        }
+        if src.imported_at.trim().is_empty() {
+            src.imported_at = now.to_string();
+        }
+        src
+    })
 }
 
 /// Remove a release that holds nothing: planned, no stage, no branch, no notes, no patch of it and

@@ -99,6 +99,8 @@ export function headerChips(r: Release, stages: string[]): HeaderChip[] {
  * it shows as not reached.
  */
 export function stepperSteps(r: Release, stages: string[]): Step[] {
+  // A release recorded from history ran no stage (FTR-131): it has no track to draw.
+  if (isImported(r)) return [];
   const history = (r.stages ?? []).map((c) => ({ stage: c.stage, at: c.at, by: c.by }));
   return stepsFromStages(
     stages.map((s) => ({ key: s, label: s })),

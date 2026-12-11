@@ -226,7 +226,9 @@ release under their original dates, in the fields that always hold when somethin
 release, and `time` on each activity entry, filed under the day of that date. Each of those
 entries also carries `recorded_at`, the time of the import; it is present only on imported
 entries, so it is also the label that marks one. An imported move has `origin: onboarding`. A
-release recorded from history carries `tag` (and `tag_commit` when given) and has no `stage` and no
+release recorded from history carries `tag` (and `tag_commit` when given) and its `source`, the
+same provenance an imported item keeps (`imported_at` the import's time, `key` `"{system}:{ref}"`;
+a rerun of the part skips a release whose source key is known), and has no `stage` and no
 `stages`. No schema version change: the fields are optional, skipped when empty, and an older
 binary keeps them through its unknown-key passthrough.
 
@@ -239,7 +241,13 @@ history:
   - {at: 2026-03-05T10:00:00Z, from: Planned, to: In Progress, origin: onboarding, recorded_at: 2026-12-11T06:30:12Z}
 
 # releases.yaml, a release recorded from history
-- {version: v0.3.0, state: shipped, shipped_at: 2026-04-21T08:00:00Z, recorded_at: 2026-12-11T06:30:12Z, tag: v0.3.0, shipped: [FEAT-001]}
+- version: v0.3.0
+  state: shipped
+  shipped_at: 2026-04-21T08:00:00Z    # original
+  recorded_at: 2026-12-11T06:30:12Z
+  tag: v0.3.0
+  shipped: [FEAT-001]
+  source: {system: github, ref: owner/shop@v0.3.0, imported_at: 2026-12-11T06:30:12Z, key: "github:owner/shop@v0.3.0"}
 
 # onboarding.yaml
 parts:

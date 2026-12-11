@@ -7,11 +7,12 @@
 //   web::an_imported_item_shows_its_original_creation_and_moves
 //   web::a_release_from_history_says_so_beside_its_own_date
 //   web::the_board_and_overview_mark_imported_history
+//   web::a_release_from_history_draws_no_stage_track_and_names_its_source
 // The pure labels are checked, then the components that show them, rendered without a daemon.
 //
 // Usage: npm run check:imported-dates
-import { createdLabel, isImported, moveLabel, shippedLabel } from "../src/importedDates.ts";
-import { headerChips } from "../src/releaseTabs.ts";
+import { NO_STAGES_RUN, createdLabel, isImported, moveLabel, recordedFrom, shippedLabel } from "../src/importedDates.ts";
+import { headerChips, stepperSteps } from "../src/releaseTabs.ts";
 import { render, closeRender } from "./lib/render.mjs";
 
 let failed = 0;
@@ -75,6 +76,20 @@ check(`${r3} (from history)`, byKey.history === "from history", JSON.stringify(b
 check(`${r3} (no stage chip: it never passed through the stages)`, !("stage" in byKey), JSON.stringify(byKey));
 const onBoard = Object.fromEntries(headerChips({ ...fromHistory, recorded_at: undefined }, ["candidate"]).map((c) => [c.key, c.text]));
 check(`${r3} (a release shipped on the board is unchanged)`, onBoard.shipped === "shipped 2026-04-21" && !("history" in onBoard), JSON.stringify(onBoard));
+
+const r5 = "web::a_release_from_history_draws_no_stage_track_and_names_its_source";
+const sourced = { ...fromHistory, source: { system: "github", ref: "owner/shop@v0.3.0", url: "https://example.invalid/owner/shop/releases/v0.3.0", imported_at: IMPORTED_ON, key: "github:owner/shop@v0.3.0" } };
+check(`${r5} (no stage steps)`, stepperSteps(sourced, ["candidate", "main", "tag"]).length === 0, JSON.stringify(stepperSteps(sourced, ["candidate", "main", "tag"])));
+check(`${r5} (a release shipped on the board keeps its steps)`, stepperSteps({ ...sourced, recorded_at: undefined }, ["candidate", "main", "tag"]).length === 3, "");
+check(`${r5} (source named)`, recordedFrom(sourced)?.text === "Recorded from owner/shop@v0.3.0 (github)", JSON.stringify(recordedFrom(sourced)));
+const ctx = { stages: ["candidate", "main", "tag"], project: "shop", writable: true, gates: [], who: "", busy: null, outcome: {}, prepared: [], shown: {}, onPromote() {}, onShown() {}, onRemove() {}, removable: () => false };
+const rowShown = await render("src/pages/releases/ReleaseRow.tsx", "ReleaseRow", { ctx, release: sourced, scope: "past", next: "tag", open: false, onToggle() {} });
+const rowText = rowShown.document.body.textContent;
+check(`${r5} (says no stages were run)`, rowText.includes(NO_STAGES_RUN) && NO_STAGES_RUN === "Recorded from history: no release stages were run.", rowText);
+check(`${r5} (no stage track drawn)`, !/\bdone\b/.test(rowText) && !rowText.includes("candidate"), rowText);
+check(`${r5} (no promote control)`, rowShown.document.querySelectorAll("button").length <= 1 && !/Promote/.test(rowText), rowShown.html);
+const link = rowShown.document.querySelector(".release-history a");
+check(`${r5} (source linked)`, link?.getAttribute("href") === sourced.source.url && link?.textContent === "Recorded from owner/shop@v0.3.0 (github)", rowShown.html);
 
 const r4 = "web::the_board_and_overview_mark_imported_history";
 const item = (extra) => ({ code: "FEAT-001", title: "Cart page", status: "Completed", milestone: "MS-001", done: 0, total: 0, created_at: "2026-03-02T09:14:00Z", entered_on: "2026-04-20", ...extra });

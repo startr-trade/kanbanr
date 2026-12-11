@@ -810,6 +810,8 @@ export interface Release {
   recorded_at?: string;
   /** The tag it shipped under, as recorded from history (FTR-131). */
   tag?: string;
+  /** Where a release recorded from history was recorded from (FTR-131). */
+  source?: Source | null;
   shipped?: string[];
   notes_doc?: string;
   carried?: { code: string; to: string; why?: string }[];

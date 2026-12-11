@@ -33,3 +33,16 @@ export function moveLabel(t: { at: string; from: string; to: string; recorded_at
   const line = `${day(t.at)} ${t.from} → ${t.to}`;
   return isImported(t) ? `${line}, imported ${day(t.recorded_at)}` : line;
 }
+
+/** What a release recorded from history shows in place of its stage track: it ran none. */
+export const NO_STAGES_RUN = "Recorded from history: no release stages were run.";
+
+/** Where a release recorded from history came from: its source's ref and system, and the link
+ * when the source has one; null when it names none. */
+export function recordedFrom(release: {
+  source?: { system: string; ref?: string; url?: string | null } | null;
+}): { text: string; url: string | null } | null {
+  const src = release.source;
+  if (!src) return null;
+  return { text: `Recorded from ${src.ref ?? ""} (${src.system})`, url: src.url ?? null };
+}

@@ -13,6 +13,7 @@
 import { useState } from "react";
 import { AccordionRow, StageStepper } from "../../ui";
 import { headerChips, stepperSteps } from "../../releaseTabs";
+import { NO_STAGES_RUN, isImported, recordedFrom } from "../../importedDates";
 import type { Release, Scope } from "../../types";
 import { ReleaseButton } from "./ReleaseActions";
 import { ReleaseBody, type ReleaseCtx } from "./ReleaseBody";
@@ -21,7 +22,7 @@ export function ReleaseRow({
   ctx,
   release: r,
   scope,
-  next,
+  next: nextStage,
   open,
   onToggle,
 }: {
@@ -36,6 +37,10 @@ export function ReleaseRow({
 }): JSX.Element {
   // Ship these unverified (DEF-043), shared by the header's button and the body's checkbox.
   const [accepted, setAccepted] = useState(false);
+  // A release recorded from history ran no stage and takes none (FTR-131): no track, no controls.
+  const fromHistory = isImported(r);
+  const next = fromHistory ? null : nextStage;
+  const source = fromHistory ? recordedFrom(r) : null;
   // The title already names the version and the name.
   const chips = headerChips(r, ctx.stages).filter((c) => c.key !== "version" && c.key !== "name");
   const readsPlan = next != null && (scope === "current" || open);
@@ -61,7 +66,25 @@ export function ReleaseRow({
                 </span>
               ))}
             </span>
-            <StageStepper stages={stepperSteps(r, ctx.stages)} label={`${r.version}'s stages`} />
+            {fromHistory ? (
+              <span className="release-history muted small">
+                {NO_STAGES_RUN}
+                {source ? (
+                  <>
+                    {" "}
+                    {source.url ? (
+                      <a href={source.url} target="_blank" rel="noreferrer">
+                        {source.text}
+                      </a>
+                    ) : (
+                      source.text
+                    )}
+                  </>
+                ) : null}
+              </span>
+            ) : (
+              <StageStepper stages={stepperSteps(r, ctx.stages)} label={`${r.version}'s stages`} />
+            )}
           </>
         }
         actions={

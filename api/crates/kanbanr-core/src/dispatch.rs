@@ -3760,7 +3760,7 @@ fn dispatch_routes(
                 .count();
             let releases = results
                 .iter()
-                .filter(|r| r["op"] == "release.record")
+                .filter(|r| r["op"] == "release.record" && r["skipped"] != true)
                 .count();
             let moves: u64 = results.iter().filter_map(|r| r["moves"].as_u64()).sum();
             let skipped = results.iter().filter(|r| r["skipped"] == true).count();

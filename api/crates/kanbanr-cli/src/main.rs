@@ -16133,6 +16133,22 @@ fn run_release(cli: &Cli, client: &Backend, cmd: &ReleaseCmd) -> anyhow::Result<
                     stage,
                     r["target"].as_str().unwrap_or("—")
                 );
+                // A release recorded from history ran no stage, and says where it came from
+                // (FTR-131).
+                if r["recorded_at"].as_str().is_some_and(|s| !s.is_empty()) {
+                    println!(
+                        "{:<12} Recorded from history: no release stages were run.",
+                        ""
+                    );
+                    if let Some(src) = r["source"].as_object() {
+                        println!(
+                            "{:<12} recorded from {} ({})",
+                            "",
+                            src.get("ref").and_then(Value::as_str).unwrap_or(""),
+                            src.get("system").and_then(Value::as_str).unwrap_or("")
+                        );
+                    }
+                }
             }
         }
         ReleaseCmd::Undo {
