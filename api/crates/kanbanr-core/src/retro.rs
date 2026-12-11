@@ -105,6 +105,22 @@ pub struct Retro {
     /// The sprint's own report — committed, done, and its burndown — for a sprint retro.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sprint: Option<serde_json::Value>,
+    /// The wave's history the onboarding import recorded (FTR-131): counted here, never in the
+    /// measured figures, since the board did not watch it.
+    #[serde(default)]
+    pub imported: ImportedHistory,
+}
+
+/// What of a wave the onboarding import recorded (FTR-131): its items and moves, and the span of
+/// their original dates.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ImportedHistory {
+    pub items: usize,
+    pub moves: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last: Option<String>,
 }
 
 /// Why the wave is bigger than it started. Each bucket is something an item *says* about itself.
@@ -246,6 +262,7 @@ fn build(
         estimates: Vec::new(),
         lessons: Vec::new(),
         sprint: sprint_report.and_then(|r| serde_json::to_value(r).ok()),
+        imported: ImportedHistory::default(),
     };
     let wave_codes: Vec<&str> = items.iter().map(|f| f.code.as_str()).collect();
     let mut cycle_times: Vec<f64> = Vec::new();
@@ -256,6 +273,21 @@ fn build(
             retro.completed += 1;
         } else {
             retro.still_open += 1;
+        }
+        if f.imported() {
+            let imported = &mut retro.imported;
+            imported.items += 1;
+            imported.moves += f.history.iter().filter(|t| t.imported()).count();
+            let dates = std::iter::once(f.created_at.as_str())
+                .chain(f.history.iter().filter(|t| t.imported()).map(|t| t.at.as_str()));
+            for d in dates {
+                if imported.first.as_deref().is_none_or(|x| crate::before(d, x)) {
+                    imported.first = Some(d.to_string());
+                }
+                if imported.last.as_deref().is_none_or(|x| crate::before(x, d)) {
+                    imported.last = Some(d.to_string());
+                }
+            }
         }
         // Scope growth: an item created after the wave's first item began is an addition.
         let joined_late = started
@@ -301,14 +333,16 @@ fn build(
                     });
                 }
             }
-            _ if !f.history.is_empty() => {}
+            _ if !f.history.is_empty() || f.imported() => {}
             _ if cycle_from_activity(&project, f, &moves).is_some() => {
                 retro.approximate.push(f.code.clone())
             }
             _ => retro.no_history.push(f.code.clone()),
         }
         for t in &f.history {
-            if crate::graph::is_terminal_status(&project.config, &t.from)
+            // An imported reopening is history, not rework the board saw (FTR-131).
+            if !t.imported()
+                && crate::graph::is_terminal_status(&project.config, &t.from)
                 && !crate::graph::is_terminal_status(&project.config, &t.to)
             {
                 retro
@@ -417,6 +451,8 @@ fn activity_times(f: &FeatureItem, moves: &[crate::activity::Activity]) -> Vec<S
     moves
         .iter()
         .filter(|a| a.item.as_deref() == Some(f.code.as_str()))
+        // An entry the onboarding import recorded is not a write the board watched (FTR-131).
+        .filter(|a| a.recorded_at.is_empty())
         .filter(|a| a.message.contains("move") || a.message.contains("->"))
         .map(|a| a.time.clone())
         .collect()
@@ -455,7 +491,9 @@ pub fn due(store: &Store, id: &str) -> Result<Vec<String>> {
             // invention. Asking for one anyway is how a prompt becomes noise to dismiss.
             !items.is_empty()
                 && items.iter().all(|f| is_done(&project, f))
-                && items.iter().any(|f| !f.history.is_empty())
+                && items
+                    .iter()
+                    .any(|f| f.history.iter().any(|t| !t.imported()))
         })
         .filter(|m| !written.contains(&format!("retros/{}", m.code)))
         .map(|m| m.code.clone())
@@ -570,6 +608,22 @@ pub fn markdown(r: &Retro) -> String {
                 "- cycle time: nothing finished with a recorded history"
             );
         }
+    }
+    if r.imported.items > 0 {
+        let span = match (&r.imported.first, &r.imported.last) {
+            (Some(a), Some(b)) => format!(
+                ", {} to {}",
+                a.get(..10).unwrap_or(a),
+                b.get(..10).unwrap_or(b)
+            ),
+            _ => String::new(),
+        };
+        let _ = writeln!(
+            out,
+            "- imported history: {} item(s), {} move(s){span}; not measured, the board did not \
+             watch it",
+            r.imported.items, r.imported.moves
+        );
     }
     if !r.rework.is_empty() {
         let _ = writeln!(
@@ -1381,6 +1435,55 @@ mod tests {
             due(&store, "demo").unwrap().is_empty(),
             "written up, so no longer due"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// FTR-131 R-6: a wave the onboarding import recorded claims no measured cycle time, rework or
+    /// approximate span; its history is counted apart, with the span of its original dates. An
+    /// item the board then watches finish is measured as before, beside it.
+    #[test]
+    fn a_retrospective_claims_no_measured_cycle_time_for_imported_history() {
+        let (store, dir) = fixture();
+        let ops: Vec<crate::batch::BatchOp> = serde_json::from_value(serde_json::json!([
+            { "op": "feature.add", "title": "Done before the board", "milestone": "MS-1",
+              "source": { "system": "github", "ref": "o/r#1" },
+              "history": { "created_at": "2026-03-02T09:14:00Z",
+                           "moves": [{ "to": "Scheduled", "at": "2026-03-05T10:00:00Z" },
+                                     { "to": "Completed", "at": "2026-04-20T16:02:00Z" },
+                                     { "to": "Scheduled", "at": "2026-04-22T16:02:00Z" },
+                                     { "to": "Completed", "at": "2026-04-25T16:02:00Z" }] } },
+            { "op": "feature.add", "title": "Finished, no moves recorded", "milestone": "MS-1",
+              "source": { "system": "github", "ref": "o/r#2" },
+              "history": { "created_at": "2026-03-01T09:00:00Z",
+                           "moves": [{ "to": "Completed", "at": "2026-03-03T09:00:00Z" }] } },
+        ]))
+        .unwrap();
+        crate::onboarding::import(&store, "demo", ops, false, None, "T", "").unwrap();
+        let wave = Wave {
+            milestone: Some("MS-1".into()),
+            ..Default::default()
+        };
+        let r = run(&store, "demo", &wave).unwrap();
+        assert_eq!(r.completed, 2);
+        assert!(r.cycle_time_days.is_none(), "{:?}", r.cycle_time_days);
+        assert!(r.rework.is_empty(), "{:?}", r.rework);
+        assert!(r.approximate.is_empty(), "{:?}", r.approximate);
+        assert!(r.estimates.is_empty());
+        assert_eq!(r.imported.items, 2);
+        assert_eq!(r.imported.moves, 5);
+        assert_eq!(r.imported.first.as_deref(), Some("2026-03-01T09:00:00Z"));
+        assert_eq!(r.imported.last.as_deref(), Some("2026-04-25T16:02:00Z"));
+        let md = markdown(&r);
+        assert!(md.contains("imported history: 2 item(s), 5 move(s), 2026-03-01 to 2026-04-25"), "{md}");
+        assert!(md.contains("cycle time: nothing finished with a recorded history"), "{md}");
+        // A wave the board never watched is not due a retrospective.
+        assert!(due(&store, "demo").unwrap().is_empty());
+        // The report agrees: imported items finish apart from the measured count.
+        let report = crate::report::run(&store, "demo", &crate::report::Window::default(), None).unwrap();
+        assert_eq!(report.completed, 0);
+        assert_eq!(report.imported_finished, 2);
+        assert!(report.cycle_time_days.is_none());
+        assert_eq!(report.rework, 0);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -3486,6 +3486,11 @@ fn dispatch_routes(
             only_params(query, &[])?;
             ser(&crate::charterview::charter_progress(store, p)?)
         }
+        // Where the onboarding import stands (FTR-131).
+        ("GET", ["projects", p, "onboarding"]) => {
+            only_params(query, &[])?;
+            Ok(crate::onboarding::status(store, p)?.to_string())
+        }
         ("GET", ["projects", p, "charter"]) => {
             store.load_meta(p)?; // the project must exist; an absent charter is a valid default
             ser(&crate::charter::load(store, p)?)
@@ -3733,7 +3738,60 @@ fn dispatch_routes(
             Ok(json!({ "results": results }).to_string())
         }
 
+        // ---- onboarding (FTR-131) ----
+        ("POST", ["projects", p, "onboarding", "import"]) => {
+            let ops = crate::batch::parse(b.get("operations"))
+                .map_err(|e| CoreError::Unsupported(format!("invalid onboarding bundle: {e}")))?;
+            let dry_run = b.get("dry_run").and_then(Value::as_bool).unwrap_or(false);
+            let floor = str_field(b, "floor").filter(|f| !f.trim().is_empty());
+            let by = onboarding_actor(store, b);
+            let results = crate::onboarding::import(
+                store,
+                p,
+                ops,
+                dry_run,
+                floor.as_deref(),
+                &by,
+                &crate::origin::from_body(b),
+            )?;
+            let items = results
+                .iter()
+                .filter(|r| r["op"] == "feature.add" && r["imported"] == true)
+                .count();
+            let releases = results
+                .iter()
+                .filter(|r| r["op"] == "release.record")
+                .count();
+            let moves: u64 = results.iter().filter_map(|r| r["moves"].as_u64()).sum();
+            let skipped = results.iter().filter(|r| r["skipped"] == true).count();
+            Ok(json!({
+                "results": results,
+                "items": items,
+                "moves": moves,
+                "releases": releases,
+                "skipped": skipped,
+            })
+            .to_string())
+        }
+        ("POST", ["projects", p, "onboarding", "close"]) => {
+            let by = onboarding_actor(store, b);
+            ser(&crate::onboarding::close(store, p, &by)?)
+        }
+
         _ => Err(CoreError::NoSuchRoute(format!("{method} {path_only}"))),
+    }
+}
+
+/// Who an onboarding write is by (FTR-131): the body's `by`, else the board's commit identity as
+/// `Name <email>`, else empty.
+fn onboarding_actor(store: &Store, b: &Value) -> String {
+    if let Some(by) = str_field(b, "by").filter(|s| !s.trim().is_empty()) {
+        return by.trim().to_string();
+    }
+    match crate::git::identity(store.data_dir()) {
+        Some((name, email)) if !email.trim().is_empty() => format!("{name} <{email}>"),
+        Some((name, _)) => name,
+        None => String::new(),
     }
 }
 
@@ -3795,6 +3853,24 @@ pub fn commit_message_after(
         && let Some(id) = v["id"].as_str()
     {
         return format!("propose delegation {id}");
+    }
+    // FTR-131: an onboarding part's commit names what it imported, unless the bundle says.
+    if method.eq_ignore_ascii_case("POST")
+        && matches!(segs.as_slice(), ["projects", _, "onboarding", "import"])
+    {
+        if let Some(m) = body
+            .and_then(|b| b.get("message"))
+            .and_then(Value::as_str)
+            .filter(|m| !m.trim().is_empty())
+        {
+            return m.to_string();
+        }
+        let v = serde_json::from_str::<Value>(response).unwrap_or_default();
+        return format!(
+            "onboarding import: {} item(s), {} release(s)",
+            v["items"].as_u64().unwrap_or(0),
+            v["releases"].as_u64().unwrap_or(0)
+        );
     }
     // FTR-056: one commit for the whole recode, with a trailer for every new code.
     if method.eq_ignore_ascii_case("POST")
@@ -4116,6 +4192,7 @@ pub fn commit_message(method: &str, path: &str, body: Option<&Value>) -> String 
         ["projects", _p, "batch"] => body
             .and_then(|b| b.get("message").and_then(|m| m.as_str()).map(String::from))
             .unwrap_or_else(|| "batch update".into()),
+        ["projects", _p, "onboarding", "close"] => "close the onboarding import".into(),
         _ => format!("{method} {path_only}"),
     }
 }

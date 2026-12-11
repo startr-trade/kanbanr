@@ -591,6 +591,28 @@ pub fn to_markdown_with(
         feature.task_count(),
         feature.todo_lists.len()
     ));
+    // FTR-131: an imported item's dates are original dates, labelled with the day they were
+    // recorded. Rendered only for one, so every item recorded live keeps byte-identical markdown.
+    if feature.imported() {
+        let day = |at: &str| at.get(..10).unwrap_or(at).to_string();
+        out.push_str(&format!(
+            "- **Created:** {}, imported {}\n\n",
+            day(&feature.created_at),
+            day(&feature.recorded_at)
+        ));
+        if !feature.history.is_empty() {
+            out.push_str("## History\n\n");
+            for t in &feature.history {
+                let mark = if t.imported() {
+                    format!(" (imported {})", day(&t.recorded_at))
+                } else {
+                    String::new()
+                };
+                out.push_str(&format!("- {} {} -> {}{mark}\n", day(&t.at), t.from, t.to));
+            }
+            out.push('\n');
+        }
+    }
 
     // The definition, when there is one. Rendered only if present, so every item written before
     // the method keeps producing byte-identical markdown.

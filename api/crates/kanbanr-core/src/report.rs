@@ -23,8 +23,11 @@ pub struct Window {
 pub struct Report {
     pub project: String,
     pub since: Option<String>,
-    /// Items that reached a terminal status inside the window.
+    /// Items that reached a terminal status inside the window, as the board watched them.
     pub completed: usize,
+    /// Items the onboarding import recorded as finished inside the window (FTR-131): counted
+    /// apart, since the board did not watch them finish.
+    pub imported_finished: usize,
     /// Items in a displayed, non-terminal status right now.
     pub in_progress: usize,
     /// Days from first active move to terminal, for items completed in the window.
@@ -134,6 +137,7 @@ pub fn run(store: &Store, id: &str, window: &Window, head_rev: Option<&str>) -> 
 
     let mut cycle_times: Vec<f64> = Vec::new();
     let mut completed = 0;
+    let mut imported_finished = 0;
     let mut in_progress = 0;
     let mut rework = 0;
     let mut defects = 0;
@@ -145,7 +149,10 @@ pub fn run(store: &Store, id: &str, window: &Window, head_rev: Option<&str>) -> 
         let terminal = crate::graph::is_terminal_status(&project.config, &f.status);
         let finished_at = finished_at(&project, f);
 
-        if terminal && within(finished_at.as_deref(), since) {
+        if terminal && within(finished_at.as_deref(), since) && f.imported() {
+            // Imported history claims nothing measured (FTR-131, FEAT-063).
+            imported_finished += 1;
+        } else if terminal && within(finished_at.as_deref(), since) {
             completed += 1;
             if let Some(days) = cycle_time_days(&project, f) {
                 cycle_times.push(days);
@@ -165,13 +172,15 @@ pub fn run(store: &Store, id: &str, window: &Window, head_rev: Option<&str>) -> 
             .history
             .iter()
             .filter(|t| {
-                crate::graph::is_terminal_status(&project.config, &t.from)
+                !t.imported()
+                    && crate::graph::is_terminal_status(&project.config, &t.from)
                     && !crate::graph::is_terminal_status(&project.config, &t.to)
                     && within(Some(t.at.as_str()), since)
             })
             .count();
 
         if let Some(defect) = &f.defect
+            && !f.imported()
             && within(Some(f.created_at.as_str()), since)
         {
             defects += 1;
@@ -199,6 +208,7 @@ pub fn run(store: &Store, id: &str, window: &Window, head_rev: Option<&str>) -> 
         project: id.to_string(),
         since: window.since.clone(),
         completed,
+        imported_finished,
         in_progress,
         cycle_time_days: percentiles(&mut cycle_times),
         rework,
@@ -220,18 +230,25 @@ pub(crate) fn finished_at(project: &Project, f: &FeatureItem) -> Option<String> 
 }
 
 /// Days from the first move out of the backlog to the last move into a terminal status. Items with
-/// no recorded history (created before histories existed) contribute nothing rather than a guess.
+/// no recorded history (created before histories existed) contribute nothing rather than a guess,
+/// and neither does a span whose start or finish the onboarding import recorded (FTR-131): the
+/// board did not watch it.
 pub(crate) fn cycle_time_days(project: &Project, f: &FeatureItem) -> Option<f64> {
-    let started = f
+    let start = f.history.iter().find(|t| {
+        t.to != project.config.default_state
+            && !crate::graph::is_terminal_status(&project.config, &t.to)
+            && !project.config.is_no_op(&t.to)
+    })?;
+    let finish = f
         .history
         .iter()
-        .find(|t| {
-            t.to != project.config.default_state
-                && !crate::graph::is_terminal_status(&project.config, &t.to)
-                && !project.config.is_no_op(&t.to)
-        })
-        .map(|t| t.at.as_str())?;
-    let finished = finished_at(project, f)?;
+        .rev()
+        .find(|t| crate::graph::is_terminal_status(&project.config, &t.to))?;
+    if start.imported() || finish.imported() {
+        return None;
+    }
+    let started = start.at.as_str();
+    let finished = finish.at.clone();
     let (start, end) = (parse_time(started)?, parse_time(&finished)?);
     ((end - start) / 86_400.0).into()
 }

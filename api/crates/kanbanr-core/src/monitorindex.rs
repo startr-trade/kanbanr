@@ -91,7 +91,8 @@ pub fn lane_flow(features: &[FeatureItem], displayed: &[String], today: &str) ->
     let start = end - time::Duration::days(FLOW_WINDOW_DAYS - 1);
     let mut lanes: BTreeMap<&str, BTreeMap<time::Date, (usize, usize)>> = BTreeMap::new();
     for t in features.iter().flat_map(|f| f.history.iter()) {
-        if t.from == t.to {
+        // An imported move is history, not flow the board watched (FTR-131).
+        if t.from == t.to || t.imported() {
             continue;
         }
         let Some(date) = day_of(&t.at).and_then(|d| time::Date::parse(d, &fmt).ok()) else {
@@ -202,6 +203,10 @@ pub struct IndexItem {
     /// there. Absent when no time is known.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub entered_on: String,
+    /// The onboarding import recorded it (FTR-131): its dates are original dates, labelled as
+    /// imported wherever they are shown.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub imported: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -329,6 +334,7 @@ pub fn compact(store: &Store, project: &str) -> Result<CompactIndex> {
             total: f.task_count(),
             created_at: to_the_second(&f.created_at),
             entered_on: entered_on(f),
+            imported: f.imported(),
         })
         .collect();
     let milestones = p
