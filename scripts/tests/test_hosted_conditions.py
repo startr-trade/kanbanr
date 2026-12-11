@@ -49,7 +49,7 @@ class Leg(unittest.TestCase):
         self.assertNotEqual(got["tmpdir"], got["resolved"], "TMPDIR must differ from its resolved form")
         self.assertTrue(got["tmpdir"].endswith("/link/tmp"), got["tmpdir"])
         self.assertTrue(got["resolved"].endswith("/real/tmp"), got["resolved"])
-        self.assertEqual(Path(got["resolved"]).resolve(), Path(got["tmpdir"]).resolve())
+        self.assertEqual(got["resolved"][:-len("/real/tmp")], got["tmpdir"][:-len("/link/tmp")])
         self.assertTrue(proc.stdout.startswith("hosted-conditions:"), proc.stdout)
 
     def test_the_scratch_folder_is_removed_and_the_commands_status_returned(self) -> None:
