@@ -5,6 +5,51 @@ slow-timeout = { period = "60s" }
 [profile.default.junit]
 path = "junit.xml"
 
+# Time-budget tests measure the code, not the load: each runs with every test thread (DEF-137).
+# The filter names each test marked `// time-budget:` above its `#[test]`; the hosted profile
+# takes this override too (nextest applies a profile's own overrides, then the default's).
+[[profile.default.overrides]]
+filter = '''
+      test(=a_rows_evidence_is_read_alone)
+    | test(=baseline::perf::view_on_a_board_with_many_items)
+    | test(=buildrun::tests::a_critical_path_task_takes_the_next_free_slot_first)
+    | test(=buildrun::tests::a_free_slot_adds_under_200_ms)
+    | test(=buildrun::tests::each_run_is_recorded_with_its_task_wait_and_run_time)
+    | test(=catalog::tests::status_reads_each_source_once_within_budget)
+    | test(=coverage::tests::snapshot_reads_only_source_docs_linearly)
+    | test(=docdrift::perf::one_flagged_text_with_thirty_versions)
+    | test(=docdrift::perf::one_item_on_a_long_history)
+    | test(=drift_latest_answers_from_the_last_run_without_computing)
+    | test(=feature_recode_apply_makes_one_board_commit)
+    | test(=forecast::tests::the_plan_stays_within_budget_on_3000_tasks)
+    | test(=katalogr::client::tests::an_absent_katalogr_is_detected_within_the_connect_budget)
+    | test(=katalogr::docviews::tests::a_stored_view_costs_the_daemon_at_most_fifty_milliseconds)
+    | test(=onboarding::tests::imported_moves_carry_their_original_dates_in_history)
+    | test(=one_server_lists_both_boards_projects)
+    | test(=position::tests::read_position_10k_crlf_files_within_budget)
+    | test(=position::tests::read_position_10k_files_within_budget)
+    | test(=position::tests::view_id_under_100_microseconds)
+    | test(=releases::tests::a_snapshot_that_fails_or_times_out_leaves_the_cut_whole)
+    | test(=review::perf::review_on_a_board_with_many_commits_and_doc_refs)
+    | test(=review_ui_on_a_non_local_bind_is_refused)
+    | test(=reviewgroups::perf::the_outline_answers_cold_within_budget)
+    | test(=reviewgroups::perf::the_summary_answers_cold_within_budget)
+    | test(=systembaseline::tests::state_is_derived_and_names_the_changed_rows)
+    | test(=taskgraph::tests::ready_and_lanes_stay_within_budget_on_3000_tasks)
+    | test(=tests::lint_is_linear)
+    | test(=the_board_reads_meet_their_budget)
+    | test(=the_charter_progress_read_meets_its_budget)
+    | test(=the_plan_summary_and_a_tab_slice_meet_their_budgets)
+    | test(=the_releases_summary_and_a_tab_slice_meet_their_budgets)
+    | test(=the_session_summary_of_a_400_item_board_stays_under_budget)
+    | test(=the_summary_and_a_group_slice_meet_their_budgets)
+    | test(=timings::tests::reads_stay_within_budget_on_500_runs)
+    | test(=walkthrough::person::tests::pause_at_decisions_waits_for_the_board_to_change)
+    | test(=watcher::tests::a_burst_of_changes_sends_one_slices_event)
+    | test(=write::tests::a_write_waits_for_the_lock_at_most_its_bound_and_names_the_holder)
+'''
+threads-required = "num-test-threads"
+
 # The hosted-conditions leg of make ci (FTR-124): the default profile's settings, its own report.
 [profile.hosted]
 fail-fast = false
