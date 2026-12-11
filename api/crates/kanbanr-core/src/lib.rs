@@ -64,6 +64,7 @@ pub mod katalogr;
 pub mod lessons;
 pub mod library;
 pub mod manual;
+pub mod measures;
 pub mod mermaid;
 pub mod method;
 pub mod migrate;
