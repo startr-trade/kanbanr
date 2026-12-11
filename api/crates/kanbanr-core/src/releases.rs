@@ -111,6 +111,13 @@ pub struct Release {
     /// Set once; empty on a release whose notes were written before it was recorded.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub notes_path: String,
+    /// When the onboarding import recorded this release from history (FTR-131); `shipped_at` is
+    /// then its original date. Absent on every release made on the board.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub recorded_at: String,
+    /// The tag the release shipped under, as recorded from history (FTR-131).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tag: String,
     /// Keys this version does not know, kept and written back unchanged, so an older binary never
     /// deletes what a newer one recorded (as `Cadence` does, FEAT-151).
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
@@ -119,6 +126,12 @@ pub struct Release {
 }
 
 impl Release {
+    /// Recorded from history by the onboarding import (FTR-131): shipped before the board
+    /// existed, without passing through the release stages.
+    pub fn from_history(&self) -> bool {
+        !self.recorded_at.is_empty()
+    }
+
     /// Tagged, not shipped, and not given up: the release waits for what its tag started
     /// (DEF-049). Derived from `tagged_at`, `state` and `superseded_by`; nothing more is stored.
     pub fn waits_on_tag(&self) -> bool {

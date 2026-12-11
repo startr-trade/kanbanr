@@ -192,7 +192,13 @@ pub struct FeatureItem {
     /// there.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<Transition>,
+    /// When the item was created. For an item brought in by the onboarding import (FTR-131) this
+    /// is its original date, and `recorded_at` holds when the import recorded it.
     pub created_at: String,
+    /// When the onboarding import recorded this item (FTR-131). Present only on an imported item,
+    /// so it is also the label that marks one; absent on every item recorded live.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub recorded_at: String,
     pub updated_at: String,
     /// Keys this version does not know — written by a newer kanbanr — kept and written back
     /// unchanged, so an older binary never deletes what a newer one recorded (FEAT-151).
@@ -1085,6 +1091,10 @@ pub struct Transition {
     /// move before this version.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub merge_commit: String,
+    /// When the onboarding import recorded this move (FTR-131); `at` is then its original date.
+    /// Absent on every move recorded live.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub recorded_at: String,
     /// Keys this version does not know — written by a newer kanbanr — kept and written back
     /// unchanged, so an older binary never deletes what a newer one recorded (FEAT-151).
     #[serde(
@@ -1094,6 +1104,13 @@ pub struct Transition {
     )]
     #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
     pub extra: crate::models::Extra,
+}
+
+impl Transition {
+    /// Whether the onboarding import recorded this move (FTR-131).
+    pub fn imported(&self) -> bool {
+        !self.recorded_at.is_empty()
+    }
 }
 
 /// What a defect cost and where it came from (FEAT-053).
@@ -1193,6 +1210,12 @@ pub struct IssueLink {
 }
 
 impl FeatureItem {
+    /// Whether the onboarding import recorded this item (FTR-131): its dates are original dates,
+    /// not dates the board watched.
+    pub fn imported(&self) -> bool {
+        !self.recorded_at.is_empty()
+    }
+
     /// This item's code or one of its earlier codes (FTR-056).
     pub fn answers_to(&self, code: &str) -> bool {
         self.code == code || self.aliases.iter().any(|a| a == code)
@@ -1320,6 +1343,7 @@ impl FeatureItem {
             split_from: self.split_from.clone(),
             history: self.history.clone(),
             created_at: self.created_at.clone(),
+            recorded_at: self.recorded_at.clone(),
             updated_at: self.updated_at.clone(),
             extra: self.extra.clone(),
         }
@@ -1354,6 +1378,7 @@ impl FeatureItem {
             split_from: meta.split_from,
             history: meta.history,
             created_at: meta.created_at,
+            recorded_at: meta.recorded_at,
             updated_at: meta.updated_at,
             extra: meta.extra,
         }
@@ -1411,6 +1436,9 @@ pub struct FeatureMeta {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<Transition>,
     pub created_at: String,
+    /// When the onboarding import recorded the item (FTR-131); absent on a live item.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub recorded_at: String,
     pub updated_at: String,
     /// Keys this version does not know — written by a newer kanbanr — kept and written back
     /// unchanged, so an older binary never deletes what a newer one recorded (FEAT-151).
