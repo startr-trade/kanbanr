@@ -788,6 +788,16 @@ snapshot: "2 blocks, 3 views at 0123456 in `releases/v0.8.0/views` — repos nam
 before pushing a public board", or "no system views: `<reason>`" when it saved none; a release with no
 record shows nothing. It is text and a link to the folder, never a button. A closed row reads none of this.
 
+The body also has a **Measures** section (FTR-127), read when the row opens: a table of the nine
+release outcomes, **O2 (person touches per CI failure) first**, the number to watch, then O1 and O3
+to O9. Each row shows the outcome's value, this release's target, the previous measured release's
+value, and a pill: **within target**, **over target** or **no target** (no target set, or the
+outcome is absent because a raw record it needs was missing). Under the table: "Derived `<when>`
+from `<n>` raw records", the notes naming any missing input, and the checks that caught nothing in
+the last five measured releases, for review. A release with nothing derived says "No measures
+derived for this release yet." The numbers come from `kanbanr release measures`; see
+[What a release cost](evidence.md#what-a-release-cost).
+
 The **Filter** box above the list filters the open releases' tables, and hides closed releases
 whose version or name does not match. It never reads a closed release's items to search them.
 
