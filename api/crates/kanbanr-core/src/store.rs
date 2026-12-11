@@ -26,7 +26,7 @@ impl Project {
         crate::aliases::find(self, code).ok_or_else(|| CoreError::FeatureNotFound(code.to_string()))
     }
     /// The same rule as `feature`: current code first, then aliases.
-    fn feature_mut(&mut self, code: &str) -> Result<&mut FeatureItem> {
+    pub(crate) fn feature_mut(&mut self, code: &str) -> Result<&mut FeatureItem> {
         let i = self
             .features
             .iter()
@@ -47,14 +47,30 @@ impl Project {
     }
 }
 
+/// What [`Store::apply_ops`] leaves for its caller to write: the per-op results, the project as
+/// applied, and what to flush.
+struct Applied {
+    out: Vec<serde_json::Value>,
+    project: Project,
+    pending: Pending,
+    deferred: Vec<DeferredDoc>,
+}
+
+/// The onboarding import's part of a bundle apply (FTR-131): the project's releases, which a
+/// `release.record` adds to, and the one time the import is recorded at.
+pub(crate) struct OnboardingApply<'a> {
+    pub(crate) releases: &'a mut Vec<crate::releases::Release>,
+    pub(crate) now: String,
+}
+
 /// Deferred-write tracker. A single op (or a whole `apply_batch`) loads the project **once**,
 /// mutates it in memory, and records here which entities to (re)write and which stale feature
 /// files to drop; `Store::flush` then performs the minimal set of disk writes. This replaces the
 /// old reload-and-persist-per-mutation pattern (a K-op batch used to mean K+ full project loads).
 #[derive(Default)]
-struct Pending {
+pub(crate) struct Pending {
     /// Feature codes whose current in-memory state must be written.
-    persist_features: std::collections::BTreeSet<String>,
+    pub(crate) persist_features: std::collections::BTreeSet<String>,
     /// Stale on-disk feature locations `(status, code)` to remove (left by a move/rename).
     remove_features: std::collections::BTreeSet<(String, String)>,
     /// Milestone codes to (re)write.
@@ -1133,6 +1149,7 @@ impl Store {
             split_from: None,
             history: Vec::new(),
             created_at: now.clone(),
+            recorded_at: String::new(),
             updated_at: now,
         };
         project.features.push(feature.clone());
@@ -2650,6 +2667,7 @@ impl Store {
                 at: at.clone(),
                 from: from.clone(),
                 to: to.to_string(),
+                recorded_at: String::new(),
                 override_reason: None,
                 origin: String::new(),
                 merge_commit: String::new(),
@@ -3090,6 +3108,7 @@ impl Store {
                 at: at.clone(),
                 from: f.status.clone(),
                 to: to.clone(),
+                recorded_at: String::new(),
                 override_reason: None,
                 origin: String::new(),
                 merge_commit: String::new(),
@@ -3287,6 +3306,65 @@ impl Store {
         hold: Option<&str>,
         origin: &str,
     ) -> Result<Vec<serde_json::Value>> {
+        // FTR-131: original dates are taken only by the onboarding import, before anything loads.
+        if let Some(i) = crate::batch::carries_original_dates(&ops) {
+            return Err(CoreError::BatchOpFailed(
+                i,
+                "an original date is taken only by the onboarding import (kanbanr onboard import)"
+                    .to_string(),
+            ));
+        }
+        let project = self.load(id)?;
+        let applied = self.apply_ops(id, project, ops, dry_run, hold, origin, None)?;
+        if !dry_run {
+            let written = self.write_deferred_docs(id, applied.deferred)?;
+            if let Err(e) = self.flush(id, &applied.project, &applied.pending) {
+                return Err(Self::restore_docs(written, e));
+            }
+        }
+        Ok(applied.out)
+    }
+
+    /// The onboarding import's apply (FTR-131): the bundle's ops run as a batch's do, with each
+    /// `feature.add` given its original dates and each `release.record` recorded into `releases`,
+    /// both stamped `now`. Items and documents are written unless `dry_run`; the caller writes
+    /// `releases`. Returns the per-op results and the project as applied.
+    pub(crate) fn apply_onboarding(
+        &self,
+        id: &str,
+        project: Project,
+        releases: &mut Vec<crate::releases::Release>,
+        ops: Vec<crate::batch::BatchOp>,
+        dry_run: bool,
+        now: &str,
+    ) -> Result<(Vec<serde_json::Value>, Project)> {
+        let mut imported = OnboardingApply {
+            releases,
+            now: now.to_string(),
+        };
+        let applied = self.apply_ops(id, project, ops, dry_run, None, "", Some(&mut imported))?;
+        if !dry_run {
+            let written = self.write_deferred_docs(id, applied.deferred)?;
+            if let Err(e) = self.flush(id, &applied.project, &applied.pending) {
+                return Err(Self::restore_docs(written, e));
+            }
+        }
+        Ok((applied.out, applied.project))
+    }
+
+    /// Every op of a bundle applied in memory, in order (FEAT-028, FEAT-093): the shared core of
+    /// [`Store::apply_batch_held`] and [`Store::apply_onboarding`]. Nothing is written here.
+    #[allow(clippy::too_many_arguments)]
+    fn apply_ops(
+        &self,
+        id: &str,
+        mut project: Project,
+        ops: Vec<crate::batch::BatchOp>,
+        dry_run: bool,
+        hold: Option<&str>,
+        origin: &str,
+        mut onboarding: Option<&mut OnboardingApply<'_>>,
+    ) -> Result<Applied> {
         use crate::batch::BatchOp::*;
         use std::collections::{HashMap, HashSet};
 
@@ -3300,7 +3378,6 @@ impl Store {
             })
         }
 
-        let mut project = self.load(id)?;
         let charter = crate::charter::load(self, id)?;
         let ctx = crate::readiness::Context::load(self, id, &project.config);
         let mut pending = Pending::default();
@@ -3336,13 +3413,24 @@ impl Store {
                     definition,
                     defect,
                     split_from,
+                    history,
                 } => {
+                    // Only the onboarding import reaches here with original dates (FTR-131).
+                    let now = match (&history, onboarding.as_deref()) {
+                        (Some(_), None) => {
+                            return Err(CoreError::Unsupported(
+                                "an original date is taken only by the onboarding import".into(),
+                            ));
+                        }
+                        (_, Some(o)) => o.now.clone(),
+                        (None, None) => now_rfc3339(),
+                    };
                     let source = source.map(|mut src| {
                         if src.key.trim().is_empty() {
                             src.key = src.derive_key(&title);
                         }
                         if src.imported_at.trim().is_empty() {
-                            src.imported_at = now_rfc3339();
+                            src.imported_at = now.clone();
                         }
                         src
                     });
@@ -3432,13 +3520,24 @@ impl Store {
                     if had_deps {
                         crate::graph::validate_feature_deps(self, &project, id, &f.code)?;
                     }
-                    Ok(with_diagram_warnings(
-                        serde_json::json!({
-                            "op": "feature.add", "code": f.code, "title": f.title,
-                            "status": f.status,
-                        }),
-                        &warnings,
-                    ))
+                    let mut result = serde_json::json!({
+                        "op": "feature.add", "code": f.code, "title": f.title,
+                        "status": f.status,
+                    });
+                    if let Some(history) = &history {
+                        let f = Self::add_imported_feature_on(
+                            &mut project,
+                            &mut pending,
+                            &f.code,
+                            history,
+                            &now,
+                        )?;
+                        result["status"] = serde_json::json!(f.status);
+                        result["created_at"] = serde_json::json!(f.created_at);
+                        result["moves"] = serde_json::json!(f.history.len());
+                        result["imported"] = serde_json::json!(true);
+                    }
+                    Ok(with_diagram_warnings(result, &warnings))
                 }
                 FeatureEdit {
                     code,
@@ -3919,6 +4018,29 @@ impl Store {
                     }
                     Ok(result)
                 }
+                // FTR-131: a release shipped before the board existed, recorded on its own date.
+                ReleaseRecord(rec) => {
+                    let Some(o) = onboarding.as_deref_mut() else {
+                        return Err(CoreError::Unsupported(
+                            "an original date is taken only by the onboarding import".into(),
+                        ));
+                    };
+                    let codes: Vec<String> =
+                        rec.items.iter().map(|c| resolve(&aliases, c)).collect();
+                    let now = o.now.clone();
+                    let r = crate::releases::record_from_history_on(
+                        o.releases,
+                        &mut project,
+                        &mut pending,
+                        &rec,
+                        codes,
+                        &now,
+                    )?;
+                    Ok(serde_json::json!({
+                        "op": "release.record", "version": r.version, "tag": r.tag,
+                        "shipped_at": r.shipped_at, "items": r.shipped, "imported": true,
+                    }))
+                }
             })();
 
             match result {
@@ -3968,13 +4090,76 @@ impl Store {
                 }
             }
         }
-        if !dry_run {
-            let written = self.write_deferred_docs(id, deferred)?;
-            if let Err(e) = self.flush(id, &project, &pending) {
-                return Err(Self::restore_docs(written, e));
+        // FTR-131: what an onboarding bundle adds to an imported item (a todo-list, a task, its
+        // release) is part of its import, not an edit: its `updated_at` stays its last original
+        // date, so the next part does not read it as work recorded live.
+        if onboarding.is_some() {
+            for code in &pending.persist_features {
+                if let Ok(f) = project.feature_mut(code)
+                    && f.imported()
+                {
+                    f.updated_at = f
+                        .history
+                        .last()
+                        .map(|t| t.at.clone())
+                        .unwrap_or_else(|| f.created_at.clone());
+                }
             }
         }
-        Ok(out)
+        Ok(Applied {
+            out,
+            project,
+            pending,
+            deferred,
+        })
+    }
+
+    /// Give an item just added by a bundle its original dates (FTR-131): `created_at` and each
+    /// move as given, each stamped `recorded_at = now` with origin `onboarding`, the status the
+    /// last move entered, and `updated_at` its last original date. It is written under that
+    /// status only. Each move names a status of the workflow; the allowed transitions are not
+    /// consulted and no gate runs, since this records what happened rather than doing it.
+    pub(crate) fn add_imported_feature_on(
+        project: &mut Project,
+        pending: &mut Pending,
+        code: &str,
+        history: &crate::batch::ImportedHistory,
+        now: &str,
+    ) -> Result<FeatureItem> {
+        for m in &history.moves {
+            if !project.config.has_status(&m.to) {
+                return Err(CoreError::UnknownStatus(m.to.clone()));
+            }
+        }
+        let feature = project.feature_mut(code)?;
+        let mut from = feature.status.clone();
+        feature.created_at = history.created_at.clone();
+        feature.recorded_at = now.to_string();
+        feature.history = history
+            .moves
+            .iter()
+            .map(|m| {
+                let t = crate::models::Transition {
+                    at: m.at.clone(),
+                    from: from.clone(),
+                    to: m.to.clone(),
+                    origin: "onboarding".to_string(),
+                    recorded_at: now.to_string(),
+                    ..Default::default()
+                };
+                from = m.to.clone();
+                t
+            })
+            .collect();
+        feature.status = from;
+        feature.updated_at = history
+            .moves
+            .last()
+            .map(|m| m.at.clone())
+            .unwrap_or_else(|| history.created_at.clone());
+        let f = feature.clone();
+        pending.persist_features.insert(f.code.clone());
+        Ok(f)
     }
 
     /// Write the documents a batch queued, snapshotting each target first. If any write fails,

@@ -694,7 +694,7 @@ fn remove_release(store: &Store, id: &str, version: &str) -> Result<()> {
     save(store, id, &all)
 }
 
-fn save(store: &Store, id: &str, releases: &[Release]) -> Result<()> {
+pub(crate) fn save(store: &Store, id: &str, releases: &[Release]) -> Result<()> {
     crate::atomic::write(path(store, id), crate::yaml::to_string(releases)?)?;
     Ok(())
 }
@@ -763,6 +763,90 @@ pub fn add(store: &Store, id: &str, version: &str, target: &str, name: &str) -> 
     };
     releases.push(release.clone());
     save(store, id, &releases)?;
+    Ok(release)
+}
+
+/// Record a release that shipped before the board existed (FTR-131): shipped on the bundle's
+/// `shipped_at` under its tag, holding `codes`, stamped `recorded_at = now`, with no stage and no
+/// stage history. Refused when the version exists, or when an item is not in a terminal status,
+/// was not imported, or is already in a release. Each item's `release` is set; its `updated_at`
+/// is left as its last original date. The caller writes `releases`.
+pub(crate) fn record_from_history_on(
+    releases: &mut Vec<Release>,
+    project: &mut Project,
+    pending: &mut crate::store::Pending,
+    rec: &crate::batch::ReleaseRecord,
+    codes: Vec<String>,
+    now: &str,
+) -> Result<Release> {
+    let version = rec.version.trim();
+    if version.is_empty() {
+        return Err(CoreError::Unsupported(
+            "a release needs a version (e.g. v1.2.0)".into(),
+        ));
+    }
+    if version == "summary" {
+        return Err(CoreError::Unsupported(
+            "a release cannot be called 'summary': the releases route uses that name".into(),
+        ));
+    }
+    if rec.tag.trim().is_empty() {
+        return Err(CoreError::Unsupported(format!(
+            "release {version}: a release recorded from history needs its tag"
+        )));
+    }
+    if releases.iter().any(|r| r.version == version) {
+        return Err(CoreError::Unsupported(format!("{version} already exists")));
+    }
+    let mut shipped: Vec<String> = Vec::new();
+    for code in &codes {
+        let f = project.feature(code)?;
+        if !project.config.is_terminal(&f.status) {
+            return Err(CoreError::Unsupported(format!(
+                "release {version}: {} is in {}, not a terminal status",
+                f.code, f.status
+            )));
+        }
+        if !f.imported() {
+            return Err(CoreError::Unsupported(format!(
+                "release {version}: {} was not imported; only imported items ship in a release \
+                 recorded from history",
+                f.code
+            )));
+        }
+        let in_release = f.release.clone().or_else(|| {
+            releases
+                .iter()
+                .find(|r| r.shipped.contains(&f.code))
+                .map(|r| r.version.clone())
+        });
+        if let Some(other) = in_release.filter(|r| !r.is_empty()) {
+            return Err(CoreError::Unsupported(format!(
+                "release {version}: {} is already in release {other}",
+                f.code
+            )));
+        }
+        if !shipped.contains(&f.code) {
+            shipped.push(f.code.clone());
+        }
+    }
+    for code in &shipped {
+        let f = project.feature_mut(code)?;
+        f.release = Some(version.to_string());
+        pending.persist_features.insert(code.clone());
+    }
+    let release = Release {
+        version: version.to_string(),
+        name: rec.name.trim().to_string(),
+        state: ReleaseState::Shipped,
+        shipped_at: rec.shipped_at.clone(),
+        shipped,
+        tag_commit: rec.tag_commit.trim().to_string(),
+        recorded_at: now.to_string(),
+        tag: rec.tag.trim().to_string(),
+        ..Release::default()
+    };
+    releases.push(release.clone());
     Ok(release)
 }
 

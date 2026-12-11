@@ -55,6 +55,10 @@ pub enum BatchOp {
         /// The item this was sliced out of (FEAT-054).
         #[serde(default)]
         split_from: Option<String>,
+        /// When the item was created and when it entered each status, as original dates
+        /// (FTR-131). Taken only by the onboarding import; an ordinary batch refuses it.
+        #[serde(default)]
+        history: Option<ImportedHistory>,
     },
     /// Edit a feature item (title / spec / milestone / rename / attrs). Use `feature.move` for status.
     #[serde(rename = "feature.edit")]
@@ -238,6 +242,61 @@ pub enum BatchOp {
     /// Create/overwrite a documentation markdown file.
     #[serde(rename = "doc.write")]
     DocWrite { path: String, content: String },
+    /// Record a release that shipped before the board existed, on its own date and under its tag
+    /// (FTR-131). Taken only by the onboarding import; an ordinary batch refuses it.
+    #[serde(rename = "release.record")]
+    ReleaseRecord(ReleaseRecord),
+}
+
+/// An imported item's original dates (FTR-131): when it was created, and each status it entered.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportedHistory {
+    /// When the item was created, a full RFC 3339 timestamp.
+    pub created_at: String,
+    /// Each status the item entered, in order. Empty: it stays in the default status.
+    #[serde(default)]
+    pub moves: Vec<ImportedMove>,
+}
+
+/// One imported status move (FTR-131): the status entered and when, as an original date.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportedMove {
+    pub to: String,
+    pub at: String,
+}
+
+/// A release recorded from history (FTR-131): shipped on `shipped_at` under `tag`, holding
+/// `items` (bundle refs or codes).
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReleaseRecord {
+    pub version: String,
+    #[serde(default)]
+    pub name: String,
+    pub shipped_at: String,
+    pub tag: String,
+    #[serde(default)]
+    pub tag_commit: String,
+    #[serde(default)]
+    pub items: Vec<String>,
+    #[serde(default)]
+    pub source: Option<Source>,
+}
+
+/// The index of the first op that carries an original date (FTR-131): a `feature.add` with
+/// `history`, or a `release.record`. Only the onboarding import accepts one.
+pub fn carries_original_dates(ops: &[BatchOp]) -> Option<usize> {
+    ops.iter().position(|op| {
+        matches!(
+            op,
+            BatchOp::FeatureAdd {
+                history: Some(_),
+                ..
+            } | BatchOp::ReleaseRecord(_)
+        )
+    })
 }
 
 /// Where a sprint is changed, appended to the refusal of a `sprint` field in a batch (DEF-018).
@@ -408,8 +467,16 @@ mod tests {
             { "op": "task.state", "feature": "f", "todo": "t", "key": "T1", "state": "Completed" },
             { "op": "doc.folder", "path": "a", "name": "A", "description": "d" },
             { "op": "doc.write", "path": "a/b.md", "content": "c" },
+            { "op": "feature.add", "title": "H", "milestone": "m", "source": src,
+              "history": { "created_at": "2026-03-02T09:14:00Z",
+                           "moves": [{ "to": "Done", "at": "2026-03-05T10:00:00Z" }] } },
+            { "op": "release.record", "version": "v0.3.0", "name": "n",
+              "shipped_at": "2026-04-21T08:00:00Z", "tag": "v0.3.0", "tag_commit": "1a2b3c4",
+              "items": ["f"], "source": src },
         ]);
         let parsed = parse(Some(&ops));
-        assert_eq!(parsed.map(|v| v.len()), Ok(12));
+        assert_eq!(parsed.as_ref().map(|v| v.len()), Ok(14));
+        // FTR-131: only the two ops with original dates are found, the first by its index.
+        assert_eq!(carries_original_dates(&parsed.unwrap()), Some(12));
     }
 }

@@ -516,6 +516,7 @@ mod tests {
             split_from: None,
             history: Vec::new(),
             created_at: created_at.into(),
+            recorded_at: String::new(),
             updated_at: created_at.into(),
         }
     }
