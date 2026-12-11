@@ -5646,7 +5646,7 @@
             "type": "array"
           },
           "rows": {
-            "description": "The nine outcomes as the page and the CLI show them, O1 to O9; empty with no derivation.",
+            "description": "The nine outcomes as the page and the CLI show them, O2 first, then O1, O3 to O9; empty with\nno derivation.",
             "items": {
               "$ref": "#/components/schemas/OutcomeRow"
             },
