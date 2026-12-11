@@ -10,6 +10,10 @@ All notable changes to kanbanr are documented here. The format follows
 
 - Retrospective onboarding: `kanbanr onboard import` brings a project's history onto a new board under its original dates, in previewed parts, then `kanbanr onboard close` ends it. Imported items, status moves and releases recorded from history keep their original dates beside the day of the import (`recorded_at`), are shown as imported in `feature show`, `activity`, `release list` and the monitor, and are left out of cycle times, rework and other measured figures. Dates are checked (full timestamps, not in the future, not before the code repository's first commit, in order), the import is one commit with its true time, and it is refused once work is recorded live; no other command takes an original date (FTR-131).
 
+### Security
+
+- Dependencies raised past advisories published since v0.8.0: `serde_json` 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0659), `dompurify` 3.5.1, and `react-router` and `react-router-dom` 7.18.7 in the monitor; `cargo deny`, `cargo audit` and `npm audit --omit=dev` report no finding (MNT-025).
+
 ## [0.8.0] - 2026-11-27
 
 ### Added
