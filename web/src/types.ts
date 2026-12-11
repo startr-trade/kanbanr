@@ -933,6 +933,21 @@ export interface MeasuresView {
   targets: Record<string, number>;
   previous: { version: string; derived_at: string; outcomes: MeasureOutcomes } | null;
   quiet_checks: string[];
+  /** The nine outcomes as shown, O2 first, then O1, O3 to O9, ordered and judged by the view. */
+  rows: OutcomeRow[];
+}
+
+/** One outcome as the view shows it (FTR-127). */
+export interface OutcomeRow {
+  key: string;
+  name: string;
+  /** With its unit, or `not derived`. */
+  value: string;
+  /** With its unit; empty when no target is set. */
+  target: string;
+  /** Empty when there is no previous measured release. */
+  previous: string;
+  state: string;
 }
 
 /** A release's notes as they are on its branch `release/<V>` (FEAT-216). */

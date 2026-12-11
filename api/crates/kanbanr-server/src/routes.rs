@@ -720,6 +720,10 @@ mod tests {
         assert_eq!(v["targets"]["o2"], 1.0);
         assert_eq!(v["previous"]["version"], "v1");
         assert_eq!(v["previous"]["outcomes"]["o3"], 5);
+        assert_eq!(v["rows"][0]["key"], "O2");
+        assert_eq!(v["rows"][1]["key"], "O1");
+        assert_eq!(v["rows"][2]["value"], "2");
+        assert_eq!(v["rows"][2]["previous"], "5");
         assert!(empty.starts_with("HTTP/1.1 200"), "{empty}");
         assert!(empty.contains("\"run\":null"), "{empty}");
     }

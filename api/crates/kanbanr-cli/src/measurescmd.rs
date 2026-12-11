@@ -7,8 +7,7 @@
 
 use crate::backend::{Backend, Method};
 use anyhow::{Context, anyhow};
-use kanbanr_core::measures::{self, MeasuresView, Outcomes};
-use std::collections::BTreeMap;
+use kanbanr_core::measures::{self, MeasuresView};
 use std::path::{Path, PathBuf};
 
 /// The environment variable naming the raw folder when `--from` is not given.
@@ -99,6 +98,11 @@ pub fn release_measures(
     }
     // What the page would show: this result, with the stored targets and previous release.
     let mut view = measures::view(store, p, version)?;
+    view.rows = measures::outcome_rows(
+        &run.outcomes,
+        &view.targets,
+        view.previous.as_ref().map(|p| &p.outcomes),
+    );
     view.run = Some(run);
     if json {
         println!("{}", serde_json::to_string_pretty(&view)?);
@@ -145,159 +149,7 @@ pub fn config_measures(
     Ok(())
 }
 
-/// One row of the outcome table: its key, its name, its value as text, the value compared with
-/// the target, and the target key.
-struct Row {
-    key: &'static str,
-    name: &'static str,
-    value: Option<String>,
-    number: Option<f64>,
-    target_key: &'static str,
-}
-
-fn hm(secs: i64) -> String {
-    let m = secs.max(0) / 60;
-    format!("{} h {:02} min", m / 60, m % 60)
-}
-
-/// The nine rows, O2 first: the number to watch.
-fn rows(o: &Outcomes) -> Vec<Row> {
-    let row = |key, name, target_key, v: Option<(String, f64)>| Row {
-        key,
-        name,
-        value: v.as_ref().map(|(s, _)| s.clone()),
-        number: v.map(|(_, n)| n),
-        target_key,
-    };
-    vec![
-        row(
-            "o2",
-            "Person touches per CI failure",
-            "o2",
-            o.o2.as_ref().map(|x| {
-                (
-                    format!("{} ({} overrides)", x.touches, x.overrides),
-                    x.touches as f64,
-                )
-            }),
-        ),
-        row(
-            "o1",
-            "Person touches per release",
-            "o1",
-            o.o1.as_ref().map(|x| {
-                (
-                    format!(
-                        "{} ({} recorded, {} pushes, {} unrecorded)",
-                        x.total, x.recorded, x.pushes, x.unrecorded
-                    ),
-                    x.total as f64,
-                )
-            }),
-        ),
-        row(
-            "o3",
-            "Log transfers through the session",
-            "o3",
-            o.o3.map(|x| (x.to_string(), x as f64)),
-        ),
-        row(
-            "o4",
-            "Red runs on main",
-            "o4",
-            o.o4.map(|x| (x.to_string(), x as f64)),
-        ),
-        row(
-            "o5",
-            "Intent to tag",
-            "o5_hours",
-            o.o5.as_ref().map(|x| {
-                (
-                    format!(
-                        "{} (machine {}, waiting {})",
-                        hm(x.total_s),
-                        hm(x.machine_s),
-                        hm(x.waiting_s)
-                    ),
-                    x.total_s as f64 / 3600.0,
-                )
-            }),
-        ),
-        row(
-            "o6",
-            "Fix-loop length",
-            "o6_minutes",
-            o.o6.as_ref().and_then(|x| {
-                let open = if x.open > 0 {
-                    format!(", {} open", x.open)
-                } else {
-                    String::new()
-                };
-                match x.longest_s {
-                    Some(s) => Some((format!("{}{open}", hm(s)), s as f64 / 60.0)),
-                    None => Some((format!("no loop closed{open}"), 0.0)),
-                }
-            }),
-        ),
-        row(
-            "o7",
-            "Compute per release",
-            "o7_minutes",
-            o.o7.as_ref().map(|x| {
-                let by: Vec<String> = x
-                    .minutes_by_os
-                    .iter()
-                    .map(|(c, m)| format!("{c} {m}"))
-                    .collect();
-                let cost = x.cost_usd.map(|c| format!(", ${c:.2}")).unwrap_or_default();
-                (
-                    format!("{} min ({}){cost}", x.minutes, by.join(", ")),
-                    x.minutes as f64,
-                )
-            }),
-        ),
-        row(
-            "o8",
-            "Builds per key",
-            "o8_builds_per_key",
-            o.o8.as_ref().map(|x| {
-                (
-                    format!(
-                        "{} (tag build {} min, reruns {} min)",
-                        x.per_key_max, x.tag_build_minutes, x.rerun_minutes
-                    ),
-                    x.per_key_max as f64,
-                )
-            }),
-        ),
-        row(
-            "o9",
-            "Escaped failures reaching main",
-            "o9_reach_main",
-            o.o9.as_ref().map(|x| {
-                (
-                    format!(
-                        "{} ({} of {} shipped tested)",
-                        x.reach_main,
-                        x.tested.len(),
-                        x.shipped.len()
-                    ),
-                    x.reach_main as f64,
-                )
-            }),
-        ),
-    ]
-}
-
-fn fmt_target(t: f64) -> String {
-    if t.fract() == 0.0 {
-        format!("{t:.0}")
-    } else {
-        format!("{t}")
-    }
-}
-
-/// The outcome table and what goes under it.
+/// The outcome table, O2 first, then O1, O3 to O9, as the view orders them, and what goes under it.
 fn print_view(view: &MeasuresView, checks: bool) {
     let Some(run) = &view.run else {
         println!("No measures derived for {} yet.", view.version);
@@ -306,52 +158,36 @@ fn print_view(view: &MeasuresView, checks: bool) {
         }
         return;
     };
-    let previous: BTreeMap<&str, String> = view
-        .previous
-        .as_ref()
-        .map(|p| {
-            rows(&p.outcomes)
-                .into_iter()
-                .filter_map(|r| Some((r.key, r.value?)))
-                .collect()
-        })
-        .unwrap_or_default();
     let prev_name = view
         .previous
         .as_ref()
         .map(|p| p.version.clone())
         .unwrap_or_else(|| "previous".into());
     println!(
-        "{:<4} {:<34} {:<52} {:<8} {}",
-        "", "outcome", "value", "target", prev_name
+        "{:<4} {:<34} {:<50} {:<9} {:<20} {}",
+        "", "outcome", "value", "target", "against target", prev_name
     );
-    for r in rows(&run.outcomes) {
-        let target = view.targets.get(r.target_key).copied();
-        let mark = match (r.number, target) {
-            (Some(n), Some(t)) if n <= t => "ok",
-            (Some(_), Some(_)) => "OVER",
-            _ => "",
-        };
+    let dash = |s: &str| {
+        if s.is_empty() {
+            "-".to_string()
+        } else {
+            s.to_string()
+        }
+    };
+    for r in &view.rows {
         println!(
-            "{:<4} {:<34} {:<52} {:<8} {}",
-            r.key.to_uppercase(),
+            "{:<4} {:<34} {:<50} {:<9} {:<20} {}",
+            r.key,
             r.name,
-            format!(
-                "{}{}",
-                r.value.unwrap_or_else(|| "absent".into()),
-                if mark.is_empty() {
-                    String::new()
-                } else {
-                    format!("  [{mark}]")
-                }
-            ),
-            target.map(fmt_target).unwrap_or_else(|| "-".into()),
-            previous.get(r.key).cloned().unwrap_or_else(|| "-".into()),
+            r.value,
+            dash(&r.target),
+            r.state,
+            dash(&r.previous),
         );
     }
     println!(
         "Derived {} from {} raw records.",
-        run.derived_at,
+        minute_of(&run.derived_at),
         run.records.len()
     );
     for n in &run.notes {
@@ -359,6 +195,15 @@ fn print_view(view: &MeasuresView, checks: bool) {
     }
     if checks || !view.quiet_checks.is_empty() {
         print_quiet(&view.quiet_checks);
+    }
+}
+
+/// `2026-12-11 06:16 UTC` of an RFC 3339 time, as the monitor shows times to the minute.
+fn minute_of(at: &str) -> String {
+    if at.len() >= 16 && at.as_bytes()[10] == b'T' {
+        format!("{} {} UTC", &at[..10], &at[11..16])
+    } else {
+        at.to_string()
     }
 }
 
@@ -384,10 +229,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rows_put_the_fix_loop_touches_first() {
-        let r = rows(&Outcomes::default());
-        assert_eq!(r.len(), 9);
-        assert_eq!(r[0].key, "o2");
-        assert!(r.iter().all(|r| r.value.is_none()));
+    fn minute_of_drops_seconds_and_fractions() {
+        assert_eq!(
+            minute_of("2026-12-11T06:16:51.434161784Z"),
+            "2026-12-11 06:16 UTC"
+        );
+        assert_eq!(minute_of("later"), "later");
     }
 }

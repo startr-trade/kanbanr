@@ -5645,6 +5645,13 @@
             },
             "type": "array"
           },
+          "rows": {
+            "description": "The nine outcomes as the page and the CLI show them, O2 first, then O1, O3 to O9; empty with\nno derivation.",
+            "items": {
+              "$ref": "#/components/schemas/OutcomeRow"
+            },
+            "type": "array"
+          },
           "run": {
             "anyOf": [
               {
@@ -5671,7 +5678,8 @@
           "run",
           "targets",
           "previous",
-          "quiet_checks"
+          "quiet_checks",
+          "rows"
         ],
         "type": "object"
       },
@@ -6329,6 +6337,42 @@
             "type": "string"
           }
         ]
+      },
+      "OutcomeRow": {
+        "description": "One outcome as shown: its key (`O1`), name, value with its unit, this release's target with its\nunit, the previous release's value, and its state against the target.",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "previous": {
+            "description": "The previous measured release's value, or empty when there is none.",
+            "type": "string"
+          },
+          "state": {
+            "description": "One of `within target`, `over target`, `no target`, `not derived`, `nothing to measure`.",
+            "type": "string"
+          },
+          "target": {
+            "description": "The target with its unit, or empty when none is set.",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value with its unit, or `not derived`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "value",
+          "target",
+          "previous",
+          "state"
+        ],
+        "type": "object"
       },
       "Outcomes": {
         "description": "The nine outcomes. One whose inputs are missing is absent, and the run's notes say why.",

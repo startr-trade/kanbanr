@@ -790,9 +790,11 @@ record shows nothing. It is text and a link to the folder, never a button. A clo
 
 The body also has a **Measures** section (FTR-127), read when the row opens: a table of the nine
 release outcomes, **O2 (person touches per CI failure) first**, the number to watch, then O1 and O3
-to O9. Each row shows the outcome's value, this release's target, the previous measured release's
-value, and a pill: **within target**, **over target** or **no target** (no target set, or the
-outcome is absent because a raw record it needs was missing). Under the table: "Derived `<when>`
+to O9. Each row shows the outcome's value and this release's target, each with its unit where it has one (`12 h`,
+`90 min`), the previous measured release's value, and a pill: **within target**, **over target**,
+**no target** (none is set), **not derived** (a raw record it needs was missing; the value says so
+too) or **nothing to measure** (O2 and O6 when no fix loop closed in the release). The CLI prints
+the same rows in the same order. Under the table: "Derived `<date> <hh:mm> UTC`
 from `<n>` raw records", the notes naming any missing input, and the checks that caught nothing in
 the last five measured releases, for review. A release with nothing derived says "No measures
 derived for this release yet." The numbers come from `kanbanr release measures`; see

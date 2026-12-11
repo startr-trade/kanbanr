@@ -1564,6 +1564,225 @@ pub struct MeasuresView {
     pub targets: BTreeMap<String, f64>,
     pub previous: Option<PreviousMeasures>,
     pub quiet_checks: Vec<String>,
+    /// The nine outcomes as the page and the CLI show them, O2 first, then O1, O3 to O9; empty with
+    /// no derivation.
+    pub rows: Vec<OutcomeRow>,
+}
+
+/// How an outcome stands against its target.
+pub const WITHIN_TARGET: &str = "within target";
+pub const OVER_TARGET: &str = "over target";
+/// A target is set for none of this outcome.
+pub const NO_TARGET: &str = "no target";
+/// The outcome is absent: a raw record it needs was missing.
+pub const NOT_DERIVED: &str = "not derived";
+/// The outcome's rule had nothing to count in this release: O2 and O6 with no closed fix loop.
+pub const NOTHING_TO_MEASURE: &str = "nothing to measure";
+
+/// One outcome as shown: its key (`O1`), name, value with its unit, this release's target with its
+/// unit, the previous release's value, and its state against the target.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct OutcomeRow {
+    pub key: String,
+    pub name: String,
+    /// The value with its unit, or `not derived`.
+    pub value: String,
+    /// The target with its unit, or empty when none is set.
+    pub target: String,
+    /// The previous measured release's value, or empty when there is none.
+    pub previous: String,
+    /// One of `within target`, `over target`, `no target`, `not derived`, `nothing to measure`.
+    pub state: String,
+}
+
+/// An outcome's figure: its text with units, the number compared with the target (in the target's
+/// unit), and whether its rule had anything to count.
+struct Figure {
+    text: String,
+    n: f64,
+    measured: bool,
+}
+
+fn hm(secs: i64) -> String {
+    let m = secs.max(0) / 60;
+    format!("{} h {:02} min", m / 60, m % 60)
+}
+
+/// The nine outcomes in the order shown, O2 (the number to watch) first, then O1, O3 to O9: key, name, target key, the target's unit, and the figure.
+#[allow(clippy::type_complexity)]
+fn outcome_table() -> Vec<(
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    fn(&Outcomes) -> Option<Figure>,
+)> {
+    vec![
+        ("O2", "Person touches per CI failure", "o2", "", |o| {
+            let loops = o.o6.as_ref().map_or(1, |l| l.loops);
+            o.o2.as_ref().map(|x| Figure {
+                text: if loops == 0 {
+                    "no fix loop".to_string()
+                } else {
+                    format!("{} ({} overrides)", x.touches, x.overrides)
+                },
+                n: x.touches as f64,
+                measured: loops > 0,
+            })
+        }),
+        ("O1", "Person touches per release", "o1", "", |o| {
+            o.o1.as_ref().map(|x| Figure {
+                text: format!(
+                    "{} ({} recorded, {} pushes, {} unrecorded)",
+                    x.total, x.recorded, x.pushes, x.unrecorded
+                ),
+                n: x.total as f64,
+                measured: true,
+            })
+        }),
+        ("O3", "Log transfers through the session", "o3", "", |o| {
+            o.o3.map(|x| Figure {
+                text: x.to_string(),
+                n: x as f64,
+                measured: true,
+            })
+        }),
+        ("O4", "Red runs on main", "o4", "", |o| {
+            o.o4.map(|x| Figure {
+                text: x.to_string(),
+                n: x as f64,
+                measured: true,
+            })
+        }),
+        ("O5", "Intent to tag", "o5_hours", "h", |o| {
+            o.o5.as_ref().map(|x| Figure {
+                text: format!(
+                    "{} (machine {}, waiting {})",
+                    hm(x.total_s),
+                    hm(x.machine_s),
+                    hm(x.waiting_s)
+                ),
+                n: x.total_s as f64 / 3600.0,
+                measured: true,
+            })
+        }),
+        ("O6", "Fix-loop length", "o6_minutes", "min", |o| {
+            o.o6.as_ref().map(|x| {
+                let open = if x.open > 0 {
+                    format!(", {} open", x.open)
+                } else {
+                    String::new()
+                };
+                match x.longest_s {
+                    Some(s) => Figure {
+                        text: format!("{} min{open}", (s.max(0) as u64).div_ceil(60)),
+                        n: s as f64 / 60.0,
+                        measured: true,
+                    },
+                    None => Figure {
+                        text: format!("no loop closed{open}"),
+                        n: 0.0,
+                        measured: false,
+                    },
+                }
+            })
+        }),
+        ("O7", "Compute per release", "o7_minutes", "min", |o| {
+            o.o7.as_ref().map(|x| {
+                let by: Vec<String> = x
+                    .minutes_by_os
+                    .iter()
+                    .map(|(c, m)| format!("{c} {m}"))
+                    .collect();
+                let by = if by.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", by.join(", "))
+                };
+                let cost = x.cost_usd.map(|c| format!(", ${c:.2}")).unwrap_or_default();
+                Figure {
+                    text: format!("{} min{by}{cost}", x.minutes),
+                    n: x.minutes as f64,
+                    measured: true,
+                }
+            })
+        }),
+        ("O8", "Builds per key", "o8_builds_per_key", "", |o| {
+            o.o8.as_ref().map(|x| Figure {
+                text: format!(
+                    "{} (tag build {} min, reruns {} min)",
+                    x.per_key_max, x.tag_build_minutes, x.rerun_minutes
+                ),
+                n: x.per_key_max as f64,
+                measured: true,
+            })
+        }),
+        (
+            "O9",
+            "Escaped failures reaching main",
+            "o9_reach_main",
+            "",
+            |o| {
+                o.o9.as_ref().map(|x| Figure {
+                    text: format!(
+                        "{} ({} of {} shipped tested)",
+                        x.reach_main,
+                        x.tested.len(),
+                        x.shipped.len()
+                    ),
+                    n: x.reach_main as f64,
+                    measured: true,
+                })
+            },
+        ),
+    ]
+}
+
+/// A target with its unit: `12 h`, `90 min`, `1`.
+fn target_text(t: f64, unit: &str) -> String {
+    let n = if t.fract() == 0.0 {
+        format!("{t:.0}")
+    } else {
+        format!("{t}")
+    };
+    if unit.is_empty() {
+        n
+    } else {
+        format!("{n} {unit}")
+    }
+}
+
+/// The nine rows, O2 first, then O1, O3 to O9, for `outcomes` against `targets`, beside the previous release's.
+pub fn outcome_rows(
+    outcomes: &Outcomes,
+    targets: &BTreeMap<String, f64>,
+    previous: Option<&Outcomes>,
+) -> Vec<OutcomeRow> {
+    outcome_table()
+        .into_iter()
+        .map(|(key, name, target_key, unit, figure)| {
+            let target = targets.get(target_key).copied();
+            let f = figure(outcomes);
+            let state = match (&f, target) {
+                (None, _) => NOT_DERIVED,
+                (Some(f), _) if !f.measured => NOTHING_TO_MEASURE,
+                (Some(_), None) => NO_TARGET,
+                (Some(f), Some(t)) if f.n <= t => WITHIN_TARGET,
+                (Some(_), Some(_)) => OVER_TARGET,
+            };
+            OutcomeRow {
+                key: key.into(),
+                name: name.into(),
+                value: f.map_or_else(|| NOT_DERIVED.to_string(), |f| f.text),
+                target: target.map(|t| target_text(t, unit)).unwrap_or_default(),
+                previous: previous
+                    .map(|p| figure(p).map_or_else(|| NOT_DERIVED.to_string(), |f| f.text))
+                    .unwrap_or_default(),
+                state: state.into(),
+            }
+        })
+        .collect()
 }
 
 /// The releases up to and including `version`, in the order they were added, each with its newest
@@ -1627,12 +1846,23 @@ pub fn view(store: &Store, id: &str, version: &str) -> Result<MeasuresView> {
             derived_at: r.derived_at.clone(),
             outcomes: r.outcomes.clone(),
         });
+    let rows = run
+        .as_ref()
+        .map(|r| {
+            outcome_rows(
+                &r.outcomes,
+                &targets,
+                previous.as_ref().map(|p| &p.outcomes),
+            )
+        })
+        .unwrap_or_default();
     Ok(MeasuresView {
         version: version.to_string(),
         run,
         targets,
         previous,
         quiet_checks: quiet_checks(store, id, version)?,
+        rows,
     })
 }
 
@@ -1777,6 +2007,17 @@ mod tests {
         assert_eq!(all.last().unwrap().outcomes.o3, Some(2));
         let shown = view(&store, "demo", "v0.9.0").unwrap();
         assert_eq!(shown.run.unwrap().outcomes.o3, Some(2));
+        // The view orders the rows O2 first, then O1, O3 to O9; an outcome not derived says so.
+        let keys: Vec<&str> = shown.rows.iter().map(|r| r.key.as_str()).collect();
+        assert_eq!(keys, ["O2", "O1", "O3", "O4", "O5", "O6", "O7", "O8", "O9"]);
+        assert_eq!(
+            (shown.rows[2].value.as_str(), shown.rows[2].state.as_str()),
+            ("2", NO_TARGET)
+        );
+        assert_eq!(
+            (shown.rows[0].value.as_str(), shown.rows[0].state.as_str()),
+            (NOT_DERIVED, NOT_DERIVED)
+        );
         // A version that is not one path segment is refused.
         assert!(write(&store, "demo", &run_at("../x", "2026-12-18T11:00:00Z", 2)).is_err());
         let _ = std::fs::remove_dir_all(dir);
@@ -2749,6 +2990,96 @@ mod tests {
             o9.tested,
             vec!["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
         );
+    }
+
+    /// FTR-127 R-5: the rows run O2 first (touches per CI failure), then O1, O3 to O9; an absent outcome is "not derived" whatever its target;
+    /// O2 and O6 with no closed fix loop have nothing to measure; targets and values carry the unit
+    /// the Design gives them.
+    #[test]
+    fn outcome_rows_order_states_and_units() {
+        let outcomes = Outcomes {
+            o1: Some(O1 {
+                recorded: 2,
+                pushes: 1,
+                unrecorded: 0,
+                total: 3,
+            }),
+            o2: Some(O2::default()),
+            o3: Some(1),
+            o6: Some(O6 {
+                longest_s: None,
+                loops: 0,
+                open: 0,
+            }),
+            o7: Some(O7 {
+                minutes: 200,
+                ..O7::default()
+            }),
+            ..Outcomes::default()
+        };
+        let targets = BTreeMap::from([
+            ("o1".to_string(), 8.0),
+            ("o3".to_string(), 0.0),
+            ("o5_hours".to_string(), 12.0),
+            ("o6_minutes".to_string(), 90.0),
+            ("o7_minutes".to_string(), 170.0),
+        ]);
+        let rows = outcome_rows(&outcomes, &targets, None);
+        let at = |k: &str| rows.iter().find(|r| r.key == k).unwrap();
+        assert_eq!(
+            rows.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(),
+            ["O2", "O1", "O3", "O4", "O5", "O6", "O7", "O8", "O9"]
+        );
+        assert_eq!(at("O1").state, WITHIN_TARGET);
+        assert_eq!(at("O3").state, OVER_TARGET);
+        assert_eq!(
+            (
+                at("O5").value.as_str(),
+                at("O5").state.as_str(),
+                at("O5").target.as_str()
+            ),
+            (NOT_DERIVED, NOT_DERIVED, "12 h")
+        );
+        assert_eq!(
+            (at("O6").state.as_str(), at("O6").target.as_str()),
+            (NOTHING_TO_MEASURE, "90 min")
+        );
+        assert_eq!(at("O2").state, NOTHING_TO_MEASURE);
+        assert_eq!(
+            (
+                at("O7").value.as_str(),
+                at("O7").target.as_str(),
+                at("O7").state.as_str()
+            ),
+            ("200 min", "170 min", OVER_TARGET)
+        );
+        assert_eq!(
+            (at("O8").state.as_str(), at("O8").target.as_str()),
+            (NOT_DERIVED, "")
+        );
+        let closed = Outcomes {
+            o6: Some(O6 {
+                longest_s: Some(3000),
+                loops: 1,
+                open: 0,
+            }),
+            o2: Some(O2 {
+                touches: 2,
+                overrides: 0,
+            }),
+            ..Outcomes::default()
+        };
+        let rows = outcome_rows(&closed, &targets, Some(&outcomes));
+        let at = |k: &str| rows.iter().find(|r| r.key == k).unwrap();
+        assert_eq!(
+            (at("O6").value.as_str(), at("O6").state.as_str()),
+            ("50 min", WITHIN_TARGET)
+        );
+        assert_eq!(
+            (at("O2").state.as_str(), at("O1").previous.as_str()),
+            (NO_TARGET, "3 (2 recorded, 1 pushes, 0 unrecorded)")
+        );
+        assert_eq!(at("O5").previous, NOT_DERIVED);
     }
 
     /// FTR-127 R-3: an outcome whose input is missing is absent, and a note names the input;
