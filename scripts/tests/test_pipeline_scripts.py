@@ -12,6 +12,8 @@ import json
 import os
 import re
 import shlex
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "pipeline"))
 import landed_tree  # noqa: E402
 import lookup  # noqa: E402
+import promote  # noqa: E402
 import verified  # noqa: E402
 
 STUB = ROOT / "scripts" / "tests" / "fixtures" / "pipeline" / "gh"
@@ -223,6 +226,86 @@ class Verdict(unittest.TestCase):
                                      "landed-tree": {"result": "failure"}}, True, "dev")
         self.assertFalse(ok)
         self.assertIn("landed-tree", said)
+
+
+class Promote(unittest.TestCase):
+    """R-3: the tag publishes the files a release run verified, or is refused naming what to run."""
+
+    def test_a_tag_on_an_unverified_tree_is_refused_naming_what_to_run(self) -> None:
+        svc = Service(self)
+        svc.answer(f"repos/{REPO}/git/commits/{COMMIT}", {"sha": COMMIT, "tree": {"sha": TREE}})
+        svc.marker("dev")  # a dev run verified the tree; the tag needs the release legs
+        svc.no_markers("release")
+        with self.assertRaises(promote.Refused) as refused:
+            promote.find(svc.gh, REPO, COMMIT, "0.9.0", workflows=WORKFLOWS)
+        self.assertEqual(str(refused.exception),
+                         f"no run verified tree {TREE} with the release legs: land release/v0.9.0 "
+                         f"through its pull request, or run CI by hand with release_legs on {COMMIT}")
+        svc = Service(self)
+        svc.answer(f"repos/{REPO}/git/commits/{COMMIT}", {"sha": COMMIT, "tree": {"sha": TREE}})
+        run_id = svc.marker("release")
+        self.assertEqual(promote.find(svc.gh, REPO, COMMIT, "0.9.0", workflows=WORKFLOWS).run_id,
+                         run_id)
+
+    def test_a_file_whose_digest_differs_from_the_marker_is_refused(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        folder = Path(tmp.name)
+        files = {"kanbanr-v0.9.0-x86_64-unknown-linux-gnu.tar.gz": b"linux",
+                 "install.sh": b"#!/bin/sh\n"}
+        for name, data in files.items():
+            (folder / name).write_bytes(data)
+        assets = {name: promote._sha256(folder / name) for name in files}
+        (folder / "SHA256SUMS").write_text("".join(f"{d}  {n}\n" for n, d in sorted(assets.items())))
+        marker = lookup.Marker("release", TREE, COMMIT, 1, "u", WORKFLOWS, dict(assets))
+        self.assertEqual(promote.verify(marker, folder), [])
+
+        (folder / "install.sh").write_bytes(b"#!/bin/sh\nevil\n")
+        wrong = promote.verify(marker, folder)
+        self.assertEqual(len(wrong), 1, wrong)
+        self.assertTrue(wrong[0].startswith("install.sh: sha256 "), wrong)
+        self.assertIn(assets["install.sh"], wrong[0])
+
+        (folder / "install.sh").write_bytes(b"#!/bin/sh\n")
+        (folder / "extra.tar.gz").write_bytes(b"x")
+        self.assertEqual(promote.verify(marker, folder),
+                         ["extra.tar.gz: downloaded, but the verified run's marker does not list it"])
+
+
+class StageBinary(unittest.TestCase):
+    """R-4: the packaged binary is the one the tests ran."""
+
+    def test_a_staged_binary_that_changed_fails_the_check(self) -> None:
+        if shutil.which("sh") is None:
+            self.skipTest("no sh")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / "scripts" / "pipeline").mkdir(parents=True)
+        script = root / "scripts" / "pipeline" / "stage-binary.sh"
+        shutil.copy(ROOT / "scripts" / "pipeline" / "stage-binary.sh", script)
+        target = "x86_64-unknown-linux-gnu"
+        built = root / "api" / "target" / target / "release" / "kanbanr"
+        built.parent.mkdir(parents=True)
+        built.write_bytes(b"the release build")
+        env = {k: v for k, v in os.environ.items() if k != "CARGO_TARGET_DIR"}
+
+        def run(cmd: str) -> subprocess.CompletedProcess:
+            return subprocess.run(["sh", str(script), cmd, target], capture_output=True, text=True,
+                                  env=env)
+
+        self.assertEqual(run("stage").returncode, 0)
+        self.assertEqual((root / "api" / "staged" / "kanbanr").read_bytes(), b"the release build")
+        self.assertEqual(run("check").returncode, 0)
+        # The test build relinks target/…/kanbanr: the staged copy is untouched and still passes.
+        built.write_bytes(b"relinked by the test build")
+        self.assertEqual(run("check").returncode, 0)
+        (root / "api" / "staged" / "kanbanr").write_bytes(b"something else")
+        changed = run("check")
+        self.assertEqual(changed.returncode, 1)
+        recorded = (root / "api" / "staged" / "kanbanr.sha256").read_text().strip()
+        self.assertIn(recorded, changed.stderr)
+        self.assertIn("the staged binary changed", changed.stderr)
 
 
 if __name__ == "__main__":

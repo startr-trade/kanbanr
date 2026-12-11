@@ -6,7 +6,10 @@ copy of them (ADR-0008): the property is asserted where it lives.
 
 from __future__ import annotations
 
+import json
+import os
 import re
+import subprocess
 import sys
 import tomllib
 import unittest
@@ -491,6 +494,34 @@ class Release(unittest.TestCase):
             self.assertIn("github.run_attempt", value, f"{s.get('name')!r}: the refresh value is not per re-run")
             values.add(value)
         self.assertEqual(len(values), 1, f"the image builds should share one refresh value, not {values}")
+
+
+# --- MNT-024: a verified tree is not run again; the tag builds nothing ---------------------------
+
+PROTECT = ROOT / "scripts" / "pipeline" / "protect-main.sh"
+
+
+class Protection(unittest.TestCase):
+    """R-5: main takes only a fast-forward to a commit whose required check is green."""
+
+    def test_the_protection_request_requires_the_check_and_linear_history_for_administrators_too(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_REPOSITORY"}
+        done = subprocess.run(["sh", str(PROTECT), "owner/repo"], capture_output=True, text=True,
+                              env={**env, "GH": "false"}, check=True)
+        head, _, body = done.stdout.partition("\n")
+        self.assertEqual(head, "PUT repos/owner/repo/branches/main/protection")
+        req = json.loads(body)
+        self.assertEqual(req["required_status_checks"], {"strict": False,
+                                                         "checks": [{"context": "verified"}]})
+        self.assertIs(req["enforce_admins"], True)
+        self.assertIs(req["required_linear_history"], True)
+        self.assertIsNone(req["required_pull_request_reviews"])
+        self.assertIs(req["allow_force_pushes"], False)
+        self.assertIs(req["allow_deletions"], False)
+        # Without --apply nothing is sent (GH=false would fail the run).
+        self.assertNotIn("--apply", done.stdout)
+        # The check it requires is the verified job's own name.
+        self.assertEqual(jobs(workflow(CI))["verified"].get("name"), "verified")
 
 
 if __name__ == "__main__":

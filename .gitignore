@@ -1,5 +1,6 @@
 # Rust
 /api/target
+/api/staged
 # Node / web
 /web/node_modules
 /web/dist
