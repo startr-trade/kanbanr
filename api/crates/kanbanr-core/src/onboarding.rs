@@ -637,7 +637,7 @@ mod tests {
         let days = std::fs::read_dir(b.store.project_dir("demo").join("activity"))
             .unwrap()
             .count();
-        assert_eq!(days, 4 * 28 + 3 + 0);
+        assert_eq!(days, 4 * 28 + 3);
         let st = status(&b.store, "demo").unwrap();
         assert_eq!(st["parts"].as_array().unwrap().len(), 2);
         assert_eq!(st["parts"][1]["moves"], 1500);
