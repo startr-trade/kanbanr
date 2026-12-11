@@ -5,7 +5,7 @@ import type { BaselineRevision, BaselineView, ProfileStatus } from "./types";
 import type { CatalogStatus, FactsOrEmpty, SystemBaselineReview, TestTiming } from "./types";
 import type { Attention, ItemFilter, ItemRow, Overview } from "./types";
 import type { FlowPlan, PlanScope, PlanSlice, PlanSummary, PortfolioPlan, RowBody } from "./types";
-import type { ReleaseItemRow, ReleasesSummary, Scope } from "./types";
+import type { MeasuresView, ReleaseItemRow, ReleasesSummary, Scope } from "./types";
 import type { Activity, Adr, BoardReport, Charter, DocFolder, Lesson, PendingReview, PortfolioView, Project, ProjectSummary, BoardInfo, RollupReport, Readiness, Sprint, SprintReport, Release, ProcessStatus, Gate, CutPreview, ItemDiagrams, GitModelView, GitDoctorIssue, Guards, AgentScope, ScopeDrift, ReleasePlan, ReleaseNotes, PlannedRelease, DriftChecked, PreparedView, Resolution, DecisionsView, ModeChanged, Delegation, ManualWaiting, GroupCount, GroupSlice, RowEvidence, GroupDecision, GroupDecisionAnswer } from "./types";
 import type { PickView, Picked, RepoDoc, RepoTree } from "./types";
 import type { DocViews, KatalogrStatus } from "./types";
@@ -96,6 +96,8 @@ export const api = {
   charterProgress: (p: string) => getJson<CharterProgress>(urls.charterProgress(p)),
   /** One release's item table (FTR-041). */
   getReleaseItems: (id: string, version: string) => getJson<ReleaseItemRow[]>(urls.releaseItems(id, version)),
+  /** One release's flow measures (FTR-127). */
+  getReleaseMeasures: (id: string, version: string) => getJson<MeasuresView>(urls.releaseMeasures(id, version)),
   /**
    * The git model (FEAT-189), read by a daemon started in the code repository (FEAT-213). A
    * daemon started anywhere else refuses it; `getGitModelPreview` then gives the model from the

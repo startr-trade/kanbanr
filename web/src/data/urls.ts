@@ -59,6 +59,8 @@ export const urls = {
   releasesSummary: (p: string) => apiUrl(`${project(p)}/releases/summary`),
   /** One release's item table, read when its accordion opens (FTR-041). */
   releaseItems: (p: string, v: string) => apiUrl(`${project(p)}/releases/${enc(v)}/items`),
+  /** One release's flow measures, read when its accordion opens (FTR-127). */
+  releaseMeasures: (p: string, v: string) => apiUrl(`${project(p)}/releases/${enc(v)}/measures`),
   /** What promoting a release to its next stage would do, nothing changed (FEAT-212). */
   releasePlan: (p: string, v: string) => apiUrl(`${project(p)}/releases/${enc(v)}/plan`),
   /** The workflow as a mermaid state diagram: text, not JSON. */

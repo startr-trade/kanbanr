@@ -14,6 +14,7 @@ import { unshownFor } from "../../prepared";
 import { snapshotLine } from "../../docViews";
 import { ReleaseButton } from "./ReleaseActions";
 import { ReleaseNotesSection } from "./ReleaseNotesSection";
+import { ReleaseMeasures } from "./ReleaseMeasures";
 
 /**
  * What every release row of a tab shares (FTR-041): who may act, the configured stages and gates,
@@ -141,6 +142,7 @@ export function ReleaseBody({
           who={ctx.who}
         />
       ) : null}
+      <ReleaseMeasures project={project} version={r.version} />
       {r.notes_doc ? (
         <p className="small">
           <Link to={`${base}/docs/file/${r.notes_doc.split("/").map(encodeURIComponent).join("/")}`}>Release notes</Link>
