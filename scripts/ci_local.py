@@ -397,14 +397,15 @@ def sh(cmd: list[str] | str, cwd: Path, env: dict[str, str] | None = None,
     return proc.returncode == 0, out
 
 
-def keep_run(output: str, junit: Path, head: str, now: datetime, runs: Path = RUNS) -> Path:
+def keep_run(output: str, junit: Path, head: str, now: datetime, runs: Path = RUNS,
+             suffix: str = "") -> Path:
     """Keep a test step's full output and its JUnit report in a new folder under `runs`.
 
     The folder is `<YYYYMMDDTHHMMSSZ>-<sha7>`, with `-2`, `-3` … when that exists, so names sort
     by time and an earlier run is never overwritten. Without a report it says why in
     `junit.missing`.
     """
-    base = f"{now:%Y%m%dT%H%M%SZ}-{head[:7]}"
+    base = f"{now:%Y%m%dT%H%M%SZ}-{head[:7]}{suffix}"
     runs.mkdir(parents=True, exist_ok=True)
     folder, n = runs / base, 1
     while True:
@@ -998,6 +999,48 @@ def unittest_by_name(file: str) -> list[str]:
     return [sys.executable, "-m", "unittest", "discover", "-s", "scripts/tests", "-p", file, "-v"]
 
 
+HOSTED = "hosted conditions: the Rust tests"
+
+
+def hosted_conditions_leg(head: str) -> None:
+    """Run the Rust tests once more under a hosted runner's conditions (FTR-124).
+
+    scripts/hosted-conditions.sh gives scripts/test.sh four CPUs, core.autocrlf = true, no git
+    identity and a temporary folder behind a symbolic link, in the clean tree, under the build lock
+    and the memory cap. The leg's nextest profile is `hosted`, so its report does not overwrite the
+    first run's; the binaries are the first run's, as the conditions change no compiler input. The
+    run is kept beside the first, as `<time>-<sha7>-hosted`. On another system than Linux, or
+    without taskset (the script's exit status 3), the leg is listed as not verified.
+    """
+    ok, out = sh(unittest_by_name("test_hosted_conditions.py"), ROOT)
+    say("make ci: the hosted-conditions script sets the conditions it names (FTR-124)", ok, out)
+    if not sys.platform.startswith("linux"):
+        not_verified.append(f"{HOSTED} (the leg runs on Linux only)")
+        return
+    wf = yaml.safe_load((TREE / ".github/workflows/ci.yml").read_text())
+    env = {**os.environ, "CARGO_BUILD_JOBS": build_jobs(),
+           **{k: str(v) for k, v in (wf.get("env") or {}).items()},
+           "CI": "true", "KANBANR_NEXTEST_PROFILE": "hosted"}
+    cmd = heavy(["sh", "scripts/hosted-conditions.sh", "scripts/test.sh"], env)
+    if str(LOCK) in cmd:
+        env = {**env, LOCK_HELD: "1"}
+    started = datetime.now(timezone.utc)
+    proc = subprocess.run(cmd, cwd=TREE, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True)
+    seconds = (datetime.now(timezone.utc) - started).total_seconds()
+    if proc.returncode == 3:
+        not_verified.append("hosted conditions: taskset is not installed")
+        return
+    say(HOSTED, proc.returncode == 0, proc.stdout)
+    print(f"    wall time: {seconds:.0f} s", flush=True)
+    try:
+        kept = keep_run(proc.stdout, TREE / "api/target/nextest/hosted/junit.xml", head, started,
+                        suffix="-hosted")
+        print(f"    kept: {kept}", flush=True)
+    except OSError as err:
+        print(f"    not kept: {err}", flush=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     parse_args(argv)
     print(f"make ci: a clean copy of the tracked tree at {TREE}", flush=True)
@@ -1021,6 +1064,7 @@ def main(argv: list[str] | None = None) -> int:
     fresh_tree()
     lint_workflows()
     run_workflow_steps()
+    hosted_conditions_leg(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip())
     uses_equivalents()
     if board_before is None:
         not_verified.append("the real board stayed untouched: no board found for this checkout")

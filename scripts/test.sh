@@ -6,7 +6,8 @@
 #
 # KANBANR_TEST_RUNNER=nextest|cargo forces the runner. CARGO_BUILD_JOBS, when
 # set, caps compile parallelism (nextest's -j means test threads, so it gets
-# --build-jobs). The exit status is the first non-zero status of the commands.
+# --build-jobs). KANBANR_NEXTEST_PROFILE names the nextest profile (default `default`; the
+# hosted-conditions leg uses `hosted`, FTR-124). The exit status is the first non-zero status of the commands.
 set -u
 
 cd "$(dirname "$0")/../api" || exit 2
@@ -52,6 +53,8 @@ else
 fi
 
 jobs="${CARGO_BUILD_JOBS:-}"
+# Unset means nextest's own `default` profile, and the command line stays as it was.
+profile="${KANBANR_NEXTEST_PROFILE:-}"
 status=0
 
 # Keep the first non-zero status; later commands still run.
@@ -63,10 +66,10 @@ note() {
 
 if [ "$runner" = nextest ]; then
     if [ "$ignored" -eq 1 ]; then
-        cargo nextest run --locked --no-fail-fast ${jobs:+--build-jobs "$jobs"} --run-ignored only "$@"
+        cargo nextest run --locked --no-fail-fast ${jobs:+--build-jobs "$jobs"} ${profile:+--profile "$profile"} --run-ignored only "$@"
         note $?
     else
-        cargo nextest run --locked --workspace --no-fail-fast ${jobs:+--build-jobs "$jobs"} "$@"
+        cargo nextest run --locked --workspace --no-fail-fast ${jobs:+--build-jobs "$jobs"} ${profile:+--profile "$profile"} "$@"
         note $?
         cargo test --locked --workspace --doc ${jobs:+--jobs "$jobs"}
         note $?
