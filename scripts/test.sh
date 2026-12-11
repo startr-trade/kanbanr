@@ -7,6 +7,11 @@
 # KANBANR_TEST_RUNNER=nextest|cargo forces the runner. CARGO_BUILD_JOBS, when
 # set, caps compile parallelism (nextest's -j means test threads, so it gets
 # --build-jobs). The exit status is the first non-zero status of the commands.
+#
+# The release legs test the build that ships (MNT-024): KANBANR_TEST_PROFILE=release builds and
+# runs the tests in the release profile (nextest --cargo-profile release, cargo test --release),
+# KANBANR_TEST_TARGET=<triple> adds --target, and KANBANR_TEST_BIN, read by the tests themselves,
+# names the program they run (an absolute path; the staged release binary).
 set -u
 
 cd "$(dirname "$0")/../api" || exit 2
@@ -52,6 +57,23 @@ else
 fi
 
 jobs="${CARGO_BUILD_JOBS:-}"
+target="${KANBANR_TEST_TARGET:-}"
+nextest_profile=""
+cargo_profile=""
+case "${KANBANR_TEST_PROFILE:-}" in
+    "" | dev | test) ;;
+    release)
+        nextest_profile="--cargo-profile release"
+        cargo_profile="--release"
+        ;;
+    *)
+        echo "KANBANR_TEST_PROFILE is release, or unset for the dev profile" >&2
+        exit 2
+        ;;
+esac
+if [ -n "$nextest_profile$target" ]; then
+    echo "test.sh: ${KANBANR_TEST_PROFILE:-dev} profile${target:+, target $target}"
+fi
 status=0
 
 # Keep the first non-zero status; later commands still run.
@@ -63,20 +85,20 @@ note() {
 
 if [ "$runner" = nextest ]; then
     if [ "$ignored" -eq 1 ]; then
-        cargo nextest run --locked --no-fail-fast ${jobs:+--build-jobs "$jobs"} --run-ignored only "$@"
+        cargo nextest run --locked --no-fail-fast ${jobs:+--build-jobs "$jobs"} $nextest_profile ${target:+--target "$target"} --run-ignored only "$@"
         note $?
     else
-        cargo nextest run --locked --workspace --no-fail-fast ${jobs:+--build-jobs "$jobs"} "$@"
+        cargo nextest run --locked --workspace --no-fail-fast ${jobs:+--build-jobs "$jobs"} $nextest_profile ${target:+--target "$target"} "$@"
         note $?
-        cargo test --locked --workspace --doc ${jobs:+--jobs "$jobs"}
+        cargo test --locked --workspace --doc ${jobs:+--jobs "$jobs"} $cargo_profile ${target:+--target "$target"}
         note $?
     fi
 else
     if [ "$ignored" -eq 1 ]; then
-        cargo test --locked ${jobs:+--jobs "$jobs"} "$@" -- --ignored
+        cargo test --locked ${jobs:+--jobs "$jobs"} $cargo_profile ${target:+--target "$target"} "$@" -- --ignored
         note $?
     else
-        cargo test --locked --workspace --no-fail-fast ${jobs:+--jobs "$jobs"} "$@"
+        cargo test --locked --workspace --no-fail-fast ${jobs:+--jobs "$jobs"} $cargo_profile ${target:+--target "$target"} "$@"
         note $?
     fi
 fi
