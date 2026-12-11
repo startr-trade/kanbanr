@@ -48,10 +48,10 @@ export function MeasuresBody({ view }: { view: MeasuresView }): JSX.Element {
             {rows.map((r) => (
               <tr key={r.key}>
                 <th scope="row">{`${r.key} ${r.name}`}</th>
-                <td>{r.value}</td>
-                <td>{r.target}</td>
-                <td>{r.previous}</td>
-                <td>
+                <td data-label="Value">{r.value}</td>
+                <td data-label="Target">{r.target}</td>
+                <td data-label={prev}>{r.previous}</td>
+                <td data-label="Against target">
                   <SeverityPill tone={r.tone}>{r.pill}</SeverityPill>
                 </td>
               </tr>
