@@ -2146,6 +2146,7 @@ mod tests {
         assert_eq!(run.records, raw.records);
         let text = crate::yaml::to_string(&run).unwrap();
         let folder = dir.to_string_lossy().to_string();
+        // path-compare: ok, a negative assertion that the raw folder's path, as it was given, is not kept
         assert!(!text.contains(&folder), "{text}");
         assert!(!text.contains("kanbanr-measures-raw"), "{text}");
         assert!(!text.contains("http"), "{text}");

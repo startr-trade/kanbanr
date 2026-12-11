@@ -29,7 +29,10 @@ fn the_tests_run_the_program_kanbanr_test_bin_names() {
         _ => assert_eq!(cli(), built),
     }
     // The program named is the one that runs: it answers for itself.
-    let out = Command::new(cli()).arg("--version").output().expect("run the program under test");
+    let out = Command::new(cli())
+        .arg("--version")
+        .output()
+        .expect("run the program under test");
     assert!(out.status.success(), "{} --version failed", cli().display());
     assert!(String::from_utf8_lossy(&out.stdout).contains("kanbanr"));
 }
@@ -21569,6 +21572,7 @@ fn release_measures_writes_one_result_and_dry_run_writes_nothing() {
         std::fs::create_dir_all(d).unwrap();
     }
     // The board is this test's own, outside any repository (L-41).
+    // path-compare: ok, the L-41 guard: both sides come from the same unresolved temporary folder
     assert!(data.starts_with(std::env::temp_dir()));
     let run = |args: &[&str]| -> Output {
         Command::new(cli())
@@ -21684,6 +21688,7 @@ fn release_measures_writes_one_result_and_dry_run_writes_nothing() {
     assert_eq!(kept_files.len(), 1, "{kept_files:?}");
     let text = std::fs::read_to_string(&kept_files[0]).unwrap();
     assert!(text.contains("kind: hosted_run"), "{text}");
+    // path-compare: ok, a negative assertion that the raw folder's path, as it was given, is not kept
     assert!(!text.contains(raw.to_str().unwrap()), "{text}");
     assert!(!text.contains("example.invalid"), "{text}");
     assert!(git(&["log", "-1", "--format=%s"]).contains("measures: v0.9.0 derived from 1 records"));

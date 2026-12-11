@@ -607,6 +607,25 @@ class HeavySteps(unittest.TestCase):
             ci_local.sh(["python3", "-V"], ci_local.ROOT, dict(self.SESSION))
             self.assertEqual(run.call_args.args[0], ["python3", "-V"])
 
+    def test_under_the_machines_queue_a_heavy_step_takes_no_lock_of_its_own(self) -> None:
+        cmd = ["bash", "-c", "cargo test"]
+        granted = {"HEAVY_SLOTS": "c d1 d2"}
+        with self.which("flock"):
+            self.assertEqual(ci_local.heavy(cmd, granted), cmd)
+            self.assertEqual(ci_local.heavy(cmd, {"HEAVY_SLOTS": " "}),
+                             ["flock", str(ci_local.LOCK), *cmd])
+        with self.which():
+            self.assertNotIn("no flock", ci_local.heavy_notice(granted) or "")
+        seen = {}
+
+        def run(cmd, **kw):
+            seen.update(kw.get("env") or {})
+            return mock.Mock(returncode=0, stdout="")
+
+        with self.which("flock"), mock.patch.object(ci_local.subprocess, "run", side_effect=run):
+            ci_local.sh(cmd, Path("."), env=granted, heavy=True)
+        self.assertEqual(seen.get(ci_local.LOCK_HELD), "1")
+
     def test_heavy_steps_run_plainly_without_flock_or_systemd_run(self) -> None:
         cmd = ["bash", "-c", "cargo test"]
         with self.which():

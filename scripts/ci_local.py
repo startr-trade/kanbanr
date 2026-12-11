@@ -138,6 +138,7 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "Each release's button says what it does": LOCAL,
             "A candidate whose preparation changed offers Promote to candidate again": LOCAL,
             "Every monitor page names what it shows in its title": LOCAL,
+            "A release's measures put the fix-loop touches first, against their targets": LOCAL,
             "A release button names the release and asks first": LOCAL,
             "A release's notes show and are edited from the Releases page": LOCAL,
             "An item says which release it shipped in": LOCAL,
@@ -330,6 +331,14 @@ HEAVY = re.compile(r"\bcargo\b|\bdocker build\b|\bnpm (ci|run build)\b|\bscripts
 # Set for a step that runs under the lock, so a script that takes the lock itself when run by hand
 # (deploy/tests/lib.sh ensure_image) does not wait forever on the one its caller holds.
 LOCK_HELD = "KANBANR_HEAVY_LOCK_HELD"
+# The machine's queue (`heavy`) exports the slots it granted. Under it the caller already holds the
+# machine's budget, and its queued clients hold LOCK shared, so taking LOCK here would wait on them.
+QUEUE_SLOTS = "HEAVY_SLOTS"
+
+
+def under_queue(env: dict[str, str]) -> bool:
+    """Whether make ci runs inside a grant of the machine's build queue."""
+    return bool(env.get(QUEUE_SLOTS, "").strip())
 
 
 # The default cap is 2 x the peak RSS measured over a whole make ci: 3283552 kB (3.13 GiB, the
@@ -348,7 +357,7 @@ def has_user_manager(env: dict[str, str]) -> bool:
 
 def heavy(cmd: list[str], env: dict[str, str]) -> list[str]:
     """`cmd` under the machine's build lock and a memory cap, as far as this machine has the tools."""
-    if shutil.which("flock"):
+    if shutil.which("flock") and not under_queue(env):
         cmd = ["flock", str(LOCK), *cmd]
     if has_user_manager(env):
         # systemd 254+ expands $VAR and ${VAR} in the command it starts, so a step's own shell
@@ -384,7 +393,7 @@ def build_jobs() -> str:
 def heavy_notice(env: dict[str, str]) -> str | None:
     """The one line make ci prints when a heavy step will run without the lock or the cap."""
     missing = []
-    if not shutil.which("flock"):
+    if not shutil.which("flock") and not under_queue(env):
         missing.append("the machine's build lock (no flock)")
     if not has_user_manager(env):
         missing.append("a memory cap (no systemd-run user session)")
@@ -400,7 +409,7 @@ def sh(cmd: list[str] | str, cwd: Path, env: dict[str, str] | None = None,
         wrap_env = env if env is not None else dict(os.environ)
         cmd = _wrap_heavy(cmd, wrap_env)
         capped = cmd[0] == "systemd-run"
-        if str(LOCK) in cmd:
+        if str(LOCK) in cmd or under_queue(wrap_env):
             env = {**wrap_env, LOCK_HELD: "1"}
     proc = subprocess.run(
         cmd,
@@ -1049,7 +1058,7 @@ def hosted_conditions_leg(head: str) -> None:
            **{k: str(v) for k, v in (wf.get("env") or {}).items()},
            "CI": "true", "KANBANR_NEXTEST_PROFILE": "hosted"}
     cmd = heavy(["sh", "scripts/hosted-conditions.sh", "scripts/test.sh"], env)
-    if str(LOCK) in cmd:
+    if str(LOCK) in cmd or under_queue(env):
         env = {**env, LOCK_HELD: "1"}
     started = datetime.now(timezone.utc)
     proc = subprocess.run(cmd, cwd=TREE, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
