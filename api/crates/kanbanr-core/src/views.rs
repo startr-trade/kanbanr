@@ -599,6 +599,7 @@ mod tests {
         assert_eq!(guide.diagrams, Some(1));
         let root = d.canonicalize().unwrap().display().to_string();
         let body = String::from_utf8(answer_bytes(&a)).unwrap();
+        // path-compare: ok, asserts the path is absent, which no resolution can make pass wrongly
         assert!(!body.contains(&root) && !body.contains(&d.display().to_string()));
 
         // A commit on a branch.

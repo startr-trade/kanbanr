@@ -960,6 +960,7 @@ mod tests {
             std::env::temp_dir().join(format!("kanbanr-review-tests-only-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         let store = Store::new(dir.clone());
         store
@@ -1201,6 +1202,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kanbanr-review-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         let store = Store::new(dir.clone());
         store
@@ -1395,6 +1397,7 @@ mod tests {
             std::env::temp_dir().join(format!("kanbanr-review-held-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         let store = Store::new(dir.clone());
         store

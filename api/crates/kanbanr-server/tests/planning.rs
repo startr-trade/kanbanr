@@ -35,6 +35,7 @@ fn write(
 fn planning_board(s: &Scratch) -> (PathBuf, String) {
     let data = board(s);
     // The board is the test's own, never one a walk up from the repository would find (L-41).
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(data.starts_with(std::env::temp_dir()));
     let terminal = kanbanr_core::Origin::Terminal;
     write(

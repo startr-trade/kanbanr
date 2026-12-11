@@ -660,6 +660,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             log.get("session_path_first"),
+            // path-compare: ok, the product prints the path it was given, from the same unresolved root
             Some(run.root.join("bin").display().to_string().as_str())
         );
         let _ = std::fs::remove_dir_all(&base);

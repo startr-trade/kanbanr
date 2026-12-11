@@ -2314,6 +2314,7 @@ mod tests {
         let key = buildplan::web_key(&web, "v22.11.0").unwrap();
         let kept = buildplan::web_bundle_dir(&plan.machine, &key);
         std::fs::create_dir_all(&kept).unwrap();
+        // path-compare: ok, the product returns the folder built from the same unresolved machine root
         assert_eq!(seen(&plan), Some(kept.display().to_string()));
         std::fs::write(web.join("src").join("main.tsx"), "b").unwrap();
         assert_eq!(

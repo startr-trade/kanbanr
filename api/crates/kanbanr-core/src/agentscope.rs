@@ -2835,6 +2835,7 @@ mod tests {
         let process = Path::new("/process/dir");
         let here = std::env::temp_dir();
         let named = here.to_str().unwrap();
+        // path-compare: ok, the function hands back the text it was given
         assert_eq!(capture_dir(Some(named), process), here);
         assert_eq!(capture_dir(None, process), process);
         assert_eq!(capture_dir(Some("relative/dir"), process), process);
@@ -3409,6 +3410,7 @@ mod tests {
         std::fs::create_dir_all(&board).unwrap();
         std::fs::create_dir_all(&repo).unwrap();
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             board.starts_with(std::env::temp_dir()),
             "the test's own board"
         );

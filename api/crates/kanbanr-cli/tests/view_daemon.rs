@@ -2099,6 +2099,7 @@ fn the_timings_routes_answer_last_durations_and_the_report() {
     let base = scratch("timings");
     let data = base.join("data");
     // The board is this test's own, under the system temp folder (L-41).
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(data.starts_with(std::env::temp_dir()));
     let run = |args: &[&str]| {
         let o = cli_cmd()
@@ -2283,6 +2284,7 @@ fn refusal_board(name: &str) -> PathBuf {
     let base = scratch(name);
     let data = base.join("data");
     assert!(
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         data.starts_with(std::env::temp_dir()),
         "the board is this test's own"
     );
@@ -2368,6 +2370,7 @@ fn the_plan_flow_route_answers_the_forecast() {
     let base = scratch("planflow");
     let data = base.join("data");
     // The board is this test's own, under the system temp folder (L-41).
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(data.starts_with(std::env::temp_dir()));
     let run = |args: &[&str]| {
         let o = cli_cmd()

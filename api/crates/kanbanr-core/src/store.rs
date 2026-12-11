@@ -5185,6 +5185,7 @@ mod tests {
     #[test]
     fn approving_a_tests_only_change_records_its_scope() {
         let (store, dir) = atomic_board("tests-only-scope");
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         let f = store.add_feature("demo", "A", "spec", "M", None).unwrap();
         let mut def = crate::models::FeatureDefinition {
@@ -5265,6 +5266,7 @@ mod tests {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
         let (store, dir) = atomic_board("ro-index");
         // The board is this test's own, under the temp dir (L-41).
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         if std::fs::metadata(&dir).unwrap().uid() == 0 {
             // Root writes through a read-only mode; the case cannot be made here.
@@ -5309,6 +5311,7 @@ mod tests {
     fn a_task_state_change_is_logged_with_its_reported_cost() {
         let (store, dir) = atomic_board("tasklog");
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.starts_with(std::env::temp_dir()),
             "the board is the test's own"
         );
@@ -5639,6 +5642,7 @@ mod tests {
     fn a_timed_result_is_kept_in_a_run_file_and_an_unchanged_state_leaves_the_item_alone() {
         let (store, dir) = atomic_board("timed-result");
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.starts_with(std::env::temp_dir()),
             "the board is the test's own"
         );
@@ -5770,6 +5774,7 @@ mod tests {
     fn a_tasks_dependencies_footprint_and_estimate_are_recorded() {
         let (store, dir) = atomic_board("taskfields");
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.starts_with(std::env::temp_dir()),
             "the board is the test's own"
         );

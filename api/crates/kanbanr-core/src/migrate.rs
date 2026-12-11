@@ -604,6 +604,7 @@ mod tests {
             std::fs::remove_dir_all(path.join("dot-git")).unwrap();
         }
         // L-41: the board written to is this test's own copy, in the temp dir, before any write.
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(path.starts_with(std::env::temp_dir()), "{}", path.display());
         assert!(path.join("projects/demo/config.yaml").is_file());
         Board { path }

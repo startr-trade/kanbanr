@@ -136,8 +136,10 @@ mod tests {
             let mut files = Vec::new();
             rust_files(&crates_dir().join(krate).join("src"), &mut files);
             for path in files {
+                // path-compare: ok, both sides come from crates_dir(); separators are normalised to /
                 let rel = format!(
                     "{krate}/{}",
+                    // path-compare: ok, both sides come from crates_dir(); separators are normalised to /
                     path.strip_prefix(crates_dir().join(krate))
                         .unwrap()
                         .to_string_lossy()

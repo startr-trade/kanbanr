@@ -5,7 +5,10 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -704,6 +707,102 @@ class VarsAreVariables(unittest.TestCase):
         self.assertEqual(nv, [])
         self.assertEqual(len(said), 1)
         self.assertFalse(said[0][1])
+
+
+class HostedConditions(unittest.TestCase):
+    """FTR-124 R-1, R-2: make ci runs the Rust tests once more under a hosted runner's conditions."""
+
+    HEAD = "c" * 40
+
+    def setUp(self) -> None:
+        for name in ("results", "not_verified", "kept_folders"):
+            saved = list(getattr(ci_local, name))
+            getattr(ci_local, name).clear()
+            self.addCleanup(lambda n=name, v=saved: (getattr(ci_local, n).clear(), getattr(ci_local, n).extend(v)))
+        self.order: list[str] = []
+        self.calls: list[tuple[list[str], dict[str, str]]] = []
+        self.status = 0
+        self.keep = mock.Mock(return_value=Path("kept"))
+        for target, value in (
+            ("TREE", ci_local.ROOT),
+            ("keep_run", self.keep),
+            ("sh", mock.Mock(return_value=(True, ""))),
+            ("heavy", lambda cmd, env: cmd),
+        ):
+            patcher = mock.patch.object(ci_local, target, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def fake_run(self, cmd, **kwargs):
+        if cmd[:1] == ["git"]:
+            if "clean" in cmd:
+                self.order.append("clean")
+            return subprocess.CompletedProcess(cmd, 0, "")
+        self.order.append("leg")
+        self.calls.append((cmd, kwargs["env"]))
+        return subprocess.CompletedProcess(cmd, self.status, "test result: a test failed\n")
+
+    def leg(self, platform: str = "linux") -> None:
+        with mock.patch.object(ci_local.subprocess, "run", self.fake_run), \
+                mock.patch.object(ci_local.sys, "platform", platform), \
+                contextlib.redirect_stdout(io.StringIO()):
+            ci_local.hosted_conditions_leg(self.HEAD)
+
+    def test_make_ci_runs_the_leg_after_the_tests_and_fails_with_it(self) -> None:
+        """The leg follows the rust job's last step, before the next job's clean removes web/dist
+        and the built test binaries."""
+        self.status = 1
+        tree = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tree, True)
+        (tree / ".github/workflows").mkdir(parents=True)
+        (tree / ".github/workflows/ci.yml").write_text(
+            "env: {CARGO_INCREMENTAL: '0'}\n"
+            "jobs:\n"
+            "  rust:\n    steps:\n      - {name: Build the monitor, run: npm run build}\n"
+            "      - {name: Test, run: ../scripts/test.sh}\n"
+            "  web:\n    steps:\n      - {name: Build, run: npm run build}\n"
+        )
+        plan = {"ci.yml": {"rust": {"Build the monitor": ci_local.LOCAL, "Test": ci_local.LOCAL},
+                           "web": {"Build": ci_local.LOCAL}}}
+
+        def step(cmd, *args, **kwargs):
+            if cmd[:1] == ["bash"]:
+                self.order.append(cmd[-1])
+            return True, ""
+
+        quiet = mock.Mock(return_value=None)
+        with mock.patch.multiple(ci_local, heavy_notice=quiet, fresh_tree=quiet, lint_workflows=quiet,
+                                 uses_equivalents=quiet, board_state=quiet, record_gate=quiet,
+                                 record_kept_run=quiet, TREE=tree, PLAN=plan, workspace_version=lambda: "0.0.0",
+                                 sh=mock.Mock(side_effect=step)), \
+                mock.patch.object(ci_local.subprocess, "check_output", return_value=self.HEAD + "\n"), \
+                mock.patch.object(ci_local.subprocess, "run", self.fake_run), \
+                mock.patch.object(ci_local.sys, "platform", "linux"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            status = ci_local.main([])
+        self.assertEqual(self.order, ["clean", "npm run build", "../scripts/test.sh", "leg",
+                                      "clean", "npm run build"])
+        self.assertEqual(status, 1)
+        self.assertIn((ci_local.HOSTED, False), [(n, ok) for n, ok, _ in ci_local.results])
+        cmd, env = self.calls[0]
+        self.assertEqual(cmd, ["sh", "scripts/hosted-conditions.sh", "scripts/test.sh"])
+        self.assertEqual(env["KANBANR_NEXTEST_PROFILE"], "hosted")
+        self.assertEqual(env["CARGO_INCREMENTAL"], "0", "the leg builds with the workflow's environment")
+        self.assertEqual(self.keep.call_args.kwargs["suffix"], "-hosted")
+        self.assertEqual(self.keep.call_args.args[1].parts[-2:], ("hosted", "junit.xml"))
+
+    def test_without_taskset_the_leg_is_listed_as_not_verified(self) -> None:
+        self.status = 3
+        self.leg()
+        self.assertIn("hosted conditions: taskset is not installed", ci_local.not_verified)
+        self.assertNotIn(ci_local.HOSTED, [n for n, _, _ in ci_local.results])
+        self.assertTrue(all(ok for _, ok, _ in ci_local.results))
+        self.keep.assert_not_called()
+        ci_local.not_verified.clear()
+        self.leg(platform="darwin")
+        self.assertEqual(self.calls[1:], [], "the leg runs on Linux only")
+        self.assertEqual(len(ci_local.not_verified), 1)
+        self.assertTrue(ci_local.not_verified[0].startswith(ci_local.HOSTED))
 
 
 if __name__ == "__main__":

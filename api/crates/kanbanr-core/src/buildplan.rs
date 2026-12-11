@@ -1645,6 +1645,7 @@ Max cache size                       10 GiB
         }
         assert_eq!(key(&b, "v22.11.0"), k0, "only build inputs count");
         assert!(
+            // path-compare: ok, a relative path compared by components
             web_bundle_dir(Path::new("/m"), &k0).ends_with(Path::new("web").join(&k0).join("dist"))
         );
         let _ = std::fs::remove_dir_all(&dir);

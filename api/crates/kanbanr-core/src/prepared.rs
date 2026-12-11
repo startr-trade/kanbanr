@@ -2845,6 +2845,7 @@ mod tests {
     #[test]
     fn confirming_a_recode_plan_applies_it_as_the_person() {
         let (store, dir, _code) = board_with_item(false);
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         let t = crate::origin::Origin::Terminal;
         for title in ["one", "two"] {
@@ -2960,6 +2961,7 @@ mod tests {
      {
         use crate::catalog::{Catalog, Level, Row, Source as CatSource, SourceKind};
         let (store, dir, _code) = board_with_item(false);
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         let body = |note: &str| {
             serde_json::json!({"kind": "system-baseline", "fields": {"note": note},

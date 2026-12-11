@@ -2189,6 +2189,7 @@ mod tests {
     #[test]
     fn file_history_names_the_folder_and_says_it_is_not_a_repository() {
         let dir = temp("history-notrepo");
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         for e in [
             file_history(&dir, "f.txt").unwrap_err(),
@@ -2198,6 +2199,7 @@ mod tests {
             assert_eq!(e.reason, HistoryReason::NotARepository);
             let text = e.to_string();
             assert!(text.contains("is not a git repository"), "{text}");
+            // path-compare: ok, the product prints the path it was given, from the same unresolved root
             assert!(text.contains(&dir.display().to_string()), "{text}");
         }
         let _ = std::fs::remove_dir_all(&dir);
@@ -3427,6 +3429,7 @@ mod perf {
             std::env::temp_dir().join(format!("kanbanr-git-perf-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         ensure_repo_as(&dir, Some(("Ada", "ada@example.com")));
         let store = crate::Store::new(dir.clone());

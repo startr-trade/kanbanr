@@ -281,6 +281,7 @@ fn cli_init_puts_the_board_next_to_the_git_repo_and_finds_it_from_subfolders() {
     let w = run(&sub, &["where"]);
     assert_eq!(
         String::from_utf8_lossy(&w.stdout).trim(),
+        // path-compare: ok, the product prints the path it was given, from the same unresolved root
         board.display().to_string()
     );
     run(&sub, &["milestone", "add", "--name", "M1"]);
@@ -629,6 +630,7 @@ fn cli_init_registers_claude_code_hooks_once_and_respects_no_hooks() {
             .as_str()
             .unwrap()
             // On Windows the command is `powershell … -File "<script>"`, so the path is inside it.
+            // path-compare: ok, the product prints the path it was given, from the same unresolved root
             .contains(home.to_str().unwrap()),
         "the project's settings point at the machine's scripts, not copies"
     );
@@ -2161,6 +2163,7 @@ fn cli_claude_sync_and_the_docs_guard() {
     // Named the platform's way: `.claude\settings.json` on Windows.
     let settings_shown = Path::new(".claude").join("settings.json");
     assert!(
+        // path-compare: ok, a relative path, joined the platform's way
         installed.contains(&*settings_shown.to_string_lossy()),
         "{installed}"
     );
@@ -2670,6 +2673,7 @@ fn setup_commits_its_marker_in_a_repository_with_history() {
     ]);
     // L-41: the board is this test's own, beside the scratch repository, before any write to it.
     let board = kanbanr_core::project::normalize(&base.join("code").join("app.kanbanr"));
+    // path-compare: ok, the product prints the path it was given, from the same unresolved root
     assert_eq!(run(&["where"]).trim(), board.display().to_string());
     run(&["config", "workflow", "--preset", "togaf"]);
     run(&["config", "cadence", "--sprints", "on", "--releases", "on"]);
@@ -2837,6 +2841,7 @@ fn the_charter_agreed_after_setup_commits_its_block_on_main() {
     ]);
     // L-41: the board is this test's own, beside the scratch repository, before any write to it.
     let board = kanbanr_core::project::normalize(&base.join("code").join("app.kanbanr"));
+    // path-compare: ok, the product prints the path it was given, from the same unresolved root
     assert_eq!(run(&["where"]).trim(), board.display().to_string());
     run(&["config", "workflow", "--preset", "togaf"]);
     let c1 = base.join("c1.yaml");
@@ -3034,6 +3039,7 @@ fn a_katalogr_block_refresh_commits_on_main_and_an_author_edit_does_not() {
     ]);
     // L-41: the board is this test's own, beside the scratch repository, before any write to it.
     let board = kanbanr_core::project::normalize(&base.join("code").join("app.kanbanr"));
+    // path-compare: ok, the product prints the path it was given, from the same unresolved root
     assert_eq!(run(&["where"]).trim(), board.display().to_string());
     run(&["config", "workflow", "--preset", "togaf"]);
     let charter = base.join("charter.yaml");
@@ -4885,6 +4891,7 @@ fn signoff_release_says_the_item_waits_for_the_cut() {
         ],
     ));
     // The test's own board, never the repository's.
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(work.starts_with(std::env::temp_dir()));
     ok(run_in(
         &base,
@@ -4975,6 +4982,7 @@ fn togaf_release_board(
         o
     };
     // The test's own board, never the repository's.
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(work.starts_with(std::env::temp_dir()));
     ok(git_in(base, work, &["init", "-q", "-b", "main"]));
     ok(git_in(base, work, &["config", "user.name", "T"]));
@@ -5125,6 +5133,7 @@ fn release_plan_says_which_items_are_in_no_sprint() {
         String::from_utf8(o.stdout).unwrap()
     };
     // The test's own board, never the repository's.
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(work.starts_with(std::env::temp_dir()));
     let init = [
         "init",
@@ -5552,6 +5561,7 @@ fn tests_run_inside_the_fence() {
         "cargo sets the fence for every test"
     );
     let (base, work) = togaf_scratch("fence-check");
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(work.starts_with(std::env::temp_dir()), "{}", work.display());
     let _ = std::fs::remove_dir_all(&base);
 
@@ -7232,6 +7242,7 @@ fn git_doctor_no_integrate_role_status_past_build_is_clean() {
     // The default workflow labels Completed as the integrate stage; take the label off, so no
     // stage holds the role. Written to this test's own board, under the temporary directory.
     let board = base.join("code").join("shop.kanbanr");
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(board.starts_with(std::env::temp_dir()));
     let file = board.join("projects/shop/config.yaml");
     let mut config: kanbanr_core::yaml::Value =
@@ -7600,6 +7611,7 @@ fn cli_migrate_brings_a_v017_board_up_to_date() {
     );
     std::fs::rename(board.join("dot-git"), board.join(".git")).unwrap();
     // L-41: the board is this test's own copy, in the temp dir, before the first write.
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(board.starts_with(std::env::temp_dir()));
     let dir = board.to_str().unwrap();
     let run = |args: &[&str]| {
@@ -8118,6 +8130,7 @@ impl ScopeFx {
             std::fs::canonicalize(&fx.board).unwrap(),
             "the test's own board"
         );
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(!fx.board.starts_with(std::env::temp_dir()), "governed (D7)");
         fx.ok(&fx.work, &["project", "init", "shop"]);
         fx.ok(
@@ -10552,6 +10565,7 @@ fn spec_file_refuses_an_empty_file() {
     let home = base.join("home");
     std::fs::create_dir_all(&home).unwrap();
     std::fs::create_dir_all(&data).unwrap();
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(data.starts_with(std::env::temp_dir()));
 
     let run = |args: &[&str]| -> Output {
@@ -10640,6 +10654,7 @@ fn spec_file_refuses_an_empty_file() {
             let o = run(&args);
             assert!(!o.status.success(), "{args:?} should be refused");
             let err = String::from_utf8_lossy(&o.stderr);
+            // path-compare: ok, the product prints the path it was given, from the same unresolved root
             assert!(err.contains(path) && err.contains("is empty"), "{err}");
         }
     }
@@ -11815,6 +11830,7 @@ fn release_stage_accepts_items_merged_and_after() {
 #[test]
 fn release_stages_show_the_implied_items_merged() {
     let (base, work) = release_scratch("implied-stages");
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(base.starts_with(std::env::temp_dir()), "{}", base.display());
     let ok = |o: Output| {
         assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
@@ -11905,6 +11921,7 @@ fn config_cadence_has_ci_sets_the_flag() {
 fn release_add_says_what_the_first_release_still_needs() {
     let (base, work) = togaf_scratch("first-hints");
     // The test's own board, never the repository's.
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(work.starts_with(std::env::temp_dir()));
     let ok = |args: &[&str]| -> Output {
         let o = run_in(&base, &work, args);
@@ -12813,6 +12830,7 @@ fn prepare_gate_records_a_prepared_result_and_list_shows_it() {
 fn prepare_test_retired_needs_a_note_and_a_shipped_release() {
     let (base, work) = release_scratch("prepare-retired");
     // The board is the test's own, under the temporary folder (L-41).
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(base.starts_with(std::env::temp_dir()));
     let ok = |o: Output| {
         assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
@@ -13625,6 +13643,7 @@ fn an_override_inside_a_claude_session_records_its_origin() {
 #[test]
 fn a_second_override_at_a_ratified_revision_is_ratified_again_from_the_terminal() {
     let (base, work) = togaf_scratch("def064-ratify-again");
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(base.starts_with(std::env::temp_dir()));
     togaf_board(&base, &work);
     let process = base.join("process-estimated.yaml");
@@ -14584,6 +14603,7 @@ fn milestone_order_board(tag: &str) -> (PathBuf, PathBuf) {
 
 fn milestone_list_codes(data: &Path, home: &Path, extra: &[&str], json: bool) -> Vec<String> {
     assert!(
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         data.starts_with(std::env::temp_dir()),
         "the board must be the test's own"
     );
@@ -15669,6 +15689,7 @@ fn a_wrapped_commit_is_judged_by_the_guard_like_a_bare_one() {
     ]);
     // L-41: the board is this test's own, beside the scratch repository, before any write to it.
     let board = kanbanr_core::project::normalize(&base.join("code").join("app.kanbanr"));
+    // path-compare: ok, the product prints the path it was given, from the same unresolved root
     assert_eq!(run(&["where"]).trim(), board.display().to_string());
     run(&["config", "workflow", "--preset", "togaf"]);
     let charter = base.join("charter.yaml");
@@ -16123,6 +16144,7 @@ fn two_task_scopes_build_one_item_on_separate_branches() {
 fn release_promote_adopts_an_identical_hand_made_branch() {
     let (base, work) = release_scratch("adopt-hand-made");
     assert!(
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         base.starts_with(std::env::temp_dir()),
         "the test's own board"
     );
@@ -16684,6 +16706,7 @@ fn capture_reads_a_junit_report_into_results_and_durations() {
     assert!(
         said.contains(&format!(
             "kanbanr: recorded 2 test result(s) and 2 duration(s) from {}",
+            // path-compare: ok, the product prints the path it was given, from the same unresolved root
             report.display()
         )),
         "{said}"
@@ -16711,6 +16734,7 @@ fn capture_reads_a_junit_report_into_results_and_durations() {
     let o = b.exec(&["capture", "--junit", empty.to_str().unwrap()], None);
     assert!(!o.status.success());
     let err = String::from_utf8_lossy(&o.stderr);
+    // path-compare: ok, the product prints the path it was given, from the same unresolved root
     assert!(err.contains(&empty.display().to_string()), "{err}");
 }
 
@@ -17104,6 +17128,7 @@ fn promote_is_refused_until_the_baselines_gate_has_passed() {
 fn ftr033_release_with_baseline_gate(tag: &str) -> (std::path::PathBuf, std::path::PathBuf) {
     let (base, work) = release_scratch_with(tag, false);
     // The test's own board, never the repository's.
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(work.starts_with(std::env::temp_dir()));
     let o = run_in(&base, &work, &["profile", "add", "core"]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
@@ -17516,6 +17541,7 @@ fn build_web_reuses_the_cached_bundle_for_unchanged_sources() {
     assert_eq!(calls(), ["ci", "run"], "installed, then built");
     let kept = std::path::PathBuf::from(&first);
     assert!(
+        // path-compare: ok, the product prints the path it was given, from the same unresolved root
         kept.starts_with(machine.join("web")) && kept.ends_with("dist"),
         "{first}"
     );
@@ -17559,6 +17585,7 @@ fn build_web_reuses_the_cached_bundle_for_unchanged_sources() {
         ["ci", "run", "ci", "run"],
         "built again for the change"
     );
+    // path-compare: ok, the product prints the path it was given, from the same unresolved root
     assert_eq!(
         std::fs::read_to_string(std::path::Path::new(&second).join("index.html")).unwrap(),
         "two"
@@ -17943,6 +17970,7 @@ fn the_merge_queue_refuses_a_red_or_conflicting_branch_and_leaves_the_line() {
 fn where_suggests_the_facts_and_asks_for_them() {
     let (base, work) = togaf_scratch("where-facts");
     assert!(
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         work.starts_with(std::env::temp_dir()),
         "the test's own folder"
     );
@@ -18005,6 +18033,7 @@ fn facts_board(tag: &str) -> (PathBuf, impl Fn(&[&str]) -> (bool, String, String
     std::fs::create_dir_all(&home).unwrap();
     std::fs::create_dir_all(&data).unwrap();
     assert!(
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         data.starts_with(std::env::temp_dir()),
         "the test's own board"
     );
@@ -18187,6 +18216,7 @@ fn catalog_init_writes_the_starter_and_refuses_twice() {
 fn baseline_init_turns_the_build_gate_on() {
     let (base, work) = togaf_scratch("baseline-init");
     assert!(
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         base.starts_with(std::env::temp_dir()),
         "the test's own board"
     );
@@ -18325,6 +18355,7 @@ fn task_board(tag: &str) -> impl Fn(&[&str]) -> String {
     std::fs::create_dir_all(&home).unwrap();
     std::fs::create_dir_all(&data).unwrap();
     assert!(
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         data.starts_with(std::env::temp_dir()),
         "the test's own board"
     );
@@ -18650,6 +18681,7 @@ fn board_data_dir(base: &std::path::Path, project: &str) -> std::path::PathBuf {
 fn flow_board(tag: &str) -> (std::path::PathBuf, std::path::PathBuf, String, String) {
     let (base, work) = togaf_scratch(tag);
     // The test's own board, never the repository's (L-41).
+    // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
     assert!(work.starts_with(std::env::temp_dir()));
     let ok = |o: Output| {
         assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
@@ -18765,6 +18797,7 @@ fn plan_shows_running_ready_blocked_the_critical_path_and_the_forecast() {
     );
     let data = board_data_dir(&base, "shop");
     assert!(
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         data.starts_with(std::env::temp_dir()),
         "the test's own board"
     );
@@ -18961,6 +18994,7 @@ fn task_state_records_tokens_and_build_time_on_completion() {
 
     let data = board_data_dir(&base, "shop");
     assert!(
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         data.starts_with(std::env::temp_dir()),
         "the test's own board"
     );
@@ -20018,6 +20052,7 @@ fn todo_from_design_mirrors_the_design_and_changes_no_state() {
         .join(format!("kanbanr-from-design-{}", std::process::id()))
         .join("data");
     assert!(
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         data.starts_with(std::env::temp_dir()),
         "the test's own board"
     );
@@ -20389,6 +20424,7 @@ fn kanbanr_works_with_no_katalogr_anywhere() {
     assert!(
         status.contains(&format!(
             "katalogr is not running at {}",
+            // path-compare: ok, the product prints the path it was given, from the same unresolved root
             url.to_string_lossy()
         )),
         "{status}"

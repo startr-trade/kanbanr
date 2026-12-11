@@ -403,6 +403,7 @@ fn every_question_asked_in_a_run_has_one_row_in_questions_tsv() {
     let setup = std::fs::read_to_string(run.join("raw/setup.log")).unwrap();
     assert!(setup.contains(&format!("session_kanbanr {own}")), "{setup}");
     assert!(
+        // path-compare: ok, the product prints the path it was given, from the same unresolved root
         setup.contains(&format!("session_path_first {}", run.join("bin").display())),
         "{setup}"
     );
@@ -656,6 +657,7 @@ fn a_fake_claude_run_leaves_the_public_board_and_the_kanbanr_repository_untouche
     assert!(pushes.contains("code\tmain\ttrue"), "{pushes}");
     let remotes = std::fs::read_to_string(w.runs.join("u1/remotes.env")).unwrap();
     assert!(
+        // path-compare: ok, the product prints the path it was given, from the same unresolved root
         remotes.contains(&w.runs.join("u1/remotes/code.git").display().to_string()),
         "{remotes}"
     );

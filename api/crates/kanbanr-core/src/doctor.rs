@@ -2073,6 +2073,7 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.starts_with(std::env::temp_dir()),
             "the board is the test's own"
         );
@@ -2308,6 +2309,7 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.starts_with(std::env::temp_dir()),
             "the board is the test's own"
         );
@@ -2716,8 +2718,10 @@ mod tests {
         use crate::coderepo::git;
         use crate::coderepo::tests::{commit_file, scratch_repo};
         let (store, dir) = fixture();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         let repo = scratch_repo("doctor-repo-links");
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(repo.starts_with(std::env::temp_dir()));
         std::fs::create_dir_all(repo.join("docs/guide")).unwrap();
         commit_file(&repo, "docs/guide/main.md", "# on main\n", "main doc");
@@ -3276,6 +3280,7 @@ mod tests {
     ) -> (Store, std::path::PathBuf, String) {
         let (store, dir) = fixture();
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.starts_with(std::env::temp_dir()),
             "the test's own board"
         );

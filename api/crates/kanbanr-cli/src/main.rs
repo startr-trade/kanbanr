@@ -17528,6 +17528,7 @@ mod tests {
         );
         assert_eq!(review_ui_dir(Some("  ".into())), None);
         let named = dir.join("web/dist").display().to_string();
+        // path-compare: ok, the function hands back the text it was given
         assert_eq!(
             review_ui_dir(Some(named.clone())),
             Some(named),
@@ -19157,11 +19158,13 @@ Refs: kanbanr:FEAT-082/R-1""#;
             );
             assert!(why.contains("this worktree"), "{command}: {why}");
             assert!(
+                // path-compare: ok, the product prints the path it was given, from the same unresolved root
                 why.contains(&temp.display().to_string()),
                 "{command}: {why}"
             );
         }
         let why = scoped_command_refusal("git -C /usr status", base, &wt, None).expect("refused");
+        // path-compare: ok, the product prints the path it was given, from the same unresolved root
         assert!(why.contains(&temp.display().to_string()), "{why}");
     }
 }

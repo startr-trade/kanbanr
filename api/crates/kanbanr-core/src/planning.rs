@@ -807,6 +807,7 @@ mod tests {
             std::env::temp_dir().join(format!("kanbanr-planning-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // The board is the test's own, never one a walk up from the repository would find (L-41).
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         let store = Store::new(dir.clone());
         let scrum = crate::config::preset("scrum").unwrap();
