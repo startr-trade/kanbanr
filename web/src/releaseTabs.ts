@@ -8,6 +8,7 @@ import { stepsFromStages, type Step } from "./ui/stepper.ts";
 import type { Column } from "./ui/table.ts";
 import type { Tone } from "./ui/tone.ts";
 import type { Release, ReleaseItemRow, ReleasesSummary, Scope } from "./types";
+import { isImported, shippedLabel } from "./importedDates.ts";
 
 /** A page tab: the route calls the third one `past`, the page labels it Released. */
 export type ReleaseTab = "current" | "planned" | "released";
@@ -75,7 +76,10 @@ export function headerChips(r: Release, stages: string[]): HeaderChip[] {
     chips.push({ key: "tagged", text: "tagged, not released yet", tone: "warn" });
   }
   if (r.superseded_by) chips.push({ key: "superseded", text: `Superseded by ${r.superseded_by}`, tone: "warn" });
-  if (r.shipped_at) chips.push({ key: "shipped", text: `shipped ${r.shipped_at.slice(0, 10)}`, tone: "neutral" });
+  // A release recorded from history says so beside its own date (FTR-131).
+  const shipped = shippedLabel(r);
+  if (shipped) chips.push({ key: "shipped", text: shipped, tone: "neutral" });
+  if (isImported(r)) chips.push({ key: "history", text: "from history", tone: "neutral" });
   const n = (r.items ?? []).length;
   const finished = r.finished ?? 0;
   const pct = n ? Math.round((finished / n) * 100) : 0;

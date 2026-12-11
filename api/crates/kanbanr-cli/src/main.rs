@@ -16117,9 +16117,7 @@ fn run_release(cli: &Cli, client: &Backend, cmd: &ReleaseCmd) -> anyhow::Result<
                 // (FTR-131).
                 let shipped = match r["shipped_at"].as_str().filter(|s| !s.is_empty()) {
                     Some(at) if r["state"] == "shipped" => {
-                        let from_history = r["recorded_at"]
-                            .as_str()
-                            .is_some_and(|s| !s.is_empty());
+                        let from_history = r["recorded_at"].as_str().is_some_and(|s| !s.is_empty());
                         format!(
                             "  shipped {}{}",
                             at.get(..10).unwrap_or(at),

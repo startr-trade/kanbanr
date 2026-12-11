@@ -7,6 +7,8 @@ export interface Activity {
   message: string;
   /** Made under an agent scope (FEAT-214): the person, by the agent for its item. */
   by_agent?: ByAgent | null;
+  /** When the onboarding import recorded it (FTR-131); `time` is then the original date. */
+  recorded_at?: string;
 }
 
 /** Who a change under an agent scope was made by (FEAT-214). */
@@ -104,8 +106,20 @@ export interface Feature {
   source?: Source | null;
   /** The external issue this feature is mirrored to, if any. */
   issue?: IssueLink | null;
+  /** Every status change, oldest first. */
+  history?: Transition[];
   created_at: string;
+  /** When the onboarding import recorded it (FTR-131): `created_at` is then its original date. */
+  recorded_at?: string;
   updated_at: string;
+}
+
+/** One status change. An imported one (FTR-131) carries `recorded_at`, and `at` is its original date. */
+export interface Transition {
+  at: string;
+  from: string;
+  to: string;
+  recorded_at?: string;
 }
 
 /** The project charter: why the project exists and what it commits to (FEAT-046). */
@@ -792,6 +806,10 @@ export interface Release {
   target?: string;
   state: "planned" | "shipped";
   shipped_at?: string;
+  /** Recorded from history by the onboarding import (FTR-131): `shipped_at` is its original date. */
+  recorded_at?: string;
+  /** The tag it shipped under, as recorded from history (FTR-131). */
+  tag?: string;
   shipped?: string[];
   notes_doc?: string;
   carried?: { code: string; to: string; why?: string }[];
@@ -1714,6 +1732,8 @@ export interface IndexItem {
   created_at: string;
   /** The day (`YYYY-MM-DD`) it entered its current status; absent from an older daemon (FTR-078). */
   entered_on?: string;
+  /** Recorded by the onboarding import (FTR-131): its dates are original dates. */
+  imported?: boolean;
 }
 
 export interface IndexMilestone {
@@ -2010,6 +2030,8 @@ export interface Recent {
   code?: string;
   words: string;
   to: string;
+  /** What it records the onboarding import recorded (FTR-131): `at` is an original date. */
+  imported?: boolean;
 }
 
 export interface ActivityLine {

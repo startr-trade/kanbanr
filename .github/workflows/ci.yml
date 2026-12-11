@@ -375,6 +375,10 @@ jobs:
       # (FTR-127).
       - name: A release's measures put the fix-loop touches first, against their targets
         run: npm run check:release-measures
+      # Imported history shows its original dates, labelled as imported with the import day
+      # (FTR-131).
+      - name: Imported history is labelled with its original dates and the import day
+        run: npm run check:imported-dates
       # A release button names the release and the stage, and a direct press asks before it acts
       # (DEF-034).
       - name: A release button names the release and asks first

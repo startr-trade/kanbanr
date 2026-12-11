@@ -278,10 +278,18 @@ fn build(
             let imported = &mut retro.imported;
             imported.items += 1;
             imported.moves += f.history.iter().filter(|t| t.imported()).count();
-            let dates = std::iter::once(f.created_at.as_str())
-                .chain(f.history.iter().filter(|t| t.imported()).map(|t| t.at.as_str()));
+            let dates = std::iter::once(f.created_at.as_str()).chain(
+                f.history
+                    .iter()
+                    .filter(|t| t.imported())
+                    .map(|t| t.at.as_str()),
+            );
             for d in dates {
-                if imported.first.as_deref().is_none_or(|x| crate::before(d, x)) {
+                if imported
+                    .first
+                    .as_deref()
+                    .is_none_or(|x| crate::before(d, x))
+                {
                     imported.first = Some(d.to_string());
                 }
                 if imported.last.as_deref().is_none_or(|x| crate::before(x, d)) {
@@ -1474,12 +1482,19 @@ mod tests {
         assert_eq!(r.imported.first.as_deref(), Some("2026-03-01T09:00:00Z"));
         assert_eq!(r.imported.last.as_deref(), Some("2026-04-25T16:02:00Z"));
         let md = markdown(&r);
-        assert!(md.contains("imported history: 2 item(s), 5 move(s), 2026-03-01 to 2026-04-25"), "{md}");
-        assert!(md.contains("cycle time: nothing finished with a recorded history"), "{md}");
+        assert!(
+            md.contains("imported history: 2 item(s), 5 move(s), 2026-03-01 to 2026-04-25"),
+            "{md}"
+        );
+        assert!(
+            md.contains("cycle time: nothing finished with a recorded history"),
+            "{md}"
+        );
         // A wave the board never watched is not due a retrospective.
         assert!(due(&store, "demo").unwrap().is_empty());
         // The report agrees: imported items finish apart from the measured count.
-        let report = crate::report::run(&store, "demo", &crate::report::Window::default(), None).unwrap();
+        let report =
+            crate::report::run(&store, "demo", &crate::report::Window::default(), None).unwrap();
         assert_eq!(report.completed, 0);
         assert_eq!(report.imported_finished, 2);
         assert!(report.cycle_time_days.is_none());

@@ -138,7 +138,11 @@ pub fn close(client: &Backend, json_out: bool, p: &str) -> anyhow::Result<()> {
     let v: Value = serde_json::from_str(&resp)?;
     println!(
         "onboarding import closed on {}: a further import with original dates is refused",
-        v["closed_at"].as_str().unwrap_or("").get(..10).unwrap_or("")
+        v["closed_at"]
+            .as_str()
+            .unwrap_or("")
+            .get(..10)
+            .unwrap_or("")
     );
     Ok(())
 }
@@ -157,7 +161,11 @@ pub fn status(client: &Backend, json_out: bool, p: &str) -> anyhow::Result<()> {
         "never" => println!("onboarding import: never run"),
         "closed" => println!(
             "onboarding import: closed on {} ({} part(s))",
-            v["closed_at"].as_str().unwrap_or("").get(..10).unwrap_or(""),
+            v["closed_at"]
+                .as_str()
+                .unwrap_or("")
+                .get(..10)
+                .unwrap_or(""),
             parts.len()
         ),
         _ => println!("onboarding import: open ({} part(s))", parts.len()),

@@ -20,8 +20,33 @@ Scoping work, deciding on it and moving it all happen in the conversation: see
 | "Move the login feature to Scheduled" | `kanbanr move FEAT-001 Scheduled` |
 | "What's on the board?" | `kanbanr board` |
 | "Save these API notes under design/api" | `kanbanr doc add design/api …` |
+| "Bring this project's history onto the board, with its real dates" | `kanbanr onboard import --dry-run --file history.json`, then the same without `--dry-run` once you have seen the preview; in parts if it is large; then `kanbanr onboard close` (see below) |
 
 > Every feature requires a milestone — create the milestone first.
+
+### Bringing a project with history onto a board
+
+A project that adopts kanbanr after part of its work was done can bring that history in under its
+original dates, once, before any work is recorded live (FTR-131). The agent builds a bundle from
+the old tracker: each item with its `source`, the day it was created and each status it entered
+with the day it did, and each release that shipped before the board existed with its date and tag.
+`kanbanr onboard import --dry-run` shows what would be imported and writes nothing; the import
+itself is one board commit, stamped with the time it was made.
+
+- Every imported item, move and release keeps its original date where the board keeps dates, and
+  the day of the import beside it (`recorded_at`). Each is shown as imported: in `feature show`,
+  `activity`, `release list`, the Board, the Overview and the Releases page.
+- Nothing measured is claimed for the period the board did not watch: cycle times, rework and the
+  retrospective's flow figures leave imported history out and count it apart.
+- Dates are checked before anything is written: each is a full timestamp with a time of day, none
+  is in the future or before the code repository's first commit, and each item's dates are in
+  order. The first fault refuses the whole bundle and names the entry.
+- The import may run in several previewed parts; rerunning a part skips what is already imported.
+  It is refused once any work is recorded live (an item added, edited or moved by hand, a release
+  made on the board, a sprint) or once `kanbanr onboard close` has closed it. Setup between parts,
+  such as the charter, the configuration or docs, does not close it.
+- Original dates go nowhere else: `kanbanr batch`, `feature add`, `move` and the release commands
+  never take one.
 
 
 ## How the agent uses Kanbanr (the contract)

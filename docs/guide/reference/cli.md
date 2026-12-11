@@ -223,6 +223,9 @@ Everything the CLI does, grouped by what you are trying to find out. `--json` wo
 | `kanbanr remote push-policy [auto\|off\|debounce:N]` | when this board is pushed: show it, or set it in the board's own git config |
 | `kanbanr mirror enable / disable / status / sync / link / pull` | one-way mirror of items to GitHub issues |
 | `kanbanr batch [--dry-run] [--file …]` | many changes in one call and one commit |
+| `kanbanr onboard import [--file F] [--dry-run] [--message M]` | retrospective onboarding (FTR-131): one part of the project's history, under its original dates, in one commit. A batch bundle whose `feature.add` ops each carry `source` and `history: {created_at, moves: [{to, at}]}` (full RFC 3339 timestamps; each `to` a status of the workflow, in any order, no gate), and whose `release.record` ops (`version`, `shipped_at`, `tag`, `tag_commit`, `items`, `source`) record releases shipped before the board; it may also hold `milestone.add`, `todo.add`, `task.add`, `doc.folder` and `doc.write`. Refused when a date is in the future, out of order, without a time, or before the code repository's first commit; once the import is closed; or once the project holds work recorded live. `--dry-run` prints each op and the totals and writes nothing |
+| `kanbanr onboard close` | close the onboarding import: a further import with original dates is refused |
+| `kanbanr onboard status [--json]` | whether the onboarding import was never run, is open or is closed; its parts; and the work recorded live that would refuse a further part |
 
 ## Environment variables for board writes
 

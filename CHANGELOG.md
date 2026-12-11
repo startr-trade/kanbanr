@@ -6,6 +6,10 @@ All notable changes to kanbanr are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Retrospective onboarding: `kanbanr onboard import` brings a project's history onto a new board under its original dates, in previewed parts, then `kanbanr onboard close` ends it. Imported items, status moves and releases recorded from history keep their original dates beside the day of the import (`recorded_at`), are shown as imported in `feature show`, `activity`, `release list` and the monitor, and are left out of cycle times, rework and other measured figures. Dates are checked (full timestamps, not in the future, not before the code repository's first commit, in order), the import is one commit with its true time, and it is refused once work is recorded live; no other command takes an original date (FTR-131).
+
 ## [0.8.0] - 2026-11-27
 
 ### Added

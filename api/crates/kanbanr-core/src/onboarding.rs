@@ -114,8 +114,7 @@ pub fn live_work(project: &Project, releases: &[Release], sprints: &[Sprint]) ->
 
 /// A full RFC 3339 timestamp with a time of day; a bare date is refused.
 fn parses(date: &str) -> bool {
-    time::OffsetDateTime::parse(date.trim(), &time::format_description::well_known::Rfc3339)
-        .is_ok()
+    time::OffsetDateTime::parse(date.trim(), &time::format_description::well_known::Rfc3339).is_ok()
 }
 
 /// Check every original date in the bundle, in bundle order: each is a full RFC 3339 timestamp,
@@ -123,9 +122,17 @@ fn parses(date: &str) -> bool {
 /// item's dates are in order, and a release's `shipped_at` is not before the last original date
 /// of any of its bundle items. The error names the op index, the item or release, the field and
 /// the date.
-pub fn check_dates(ops: &[BatchOp], now: &str, floor: Option<&str>) -> std::result::Result<(), (usize, String)> {
+pub fn check_dates(
+    ops: &[BatchOp],
+    now: &str,
+    floor: Option<&str>,
+) -> std::result::Result<(), (usize, String)> {
     use std::cmp::Ordering;
-    let one = |i: usize, what: &str, field: &str, date: &str| -> std::result::Result<(), (usize, String)> {
+    let one = |i: usize,
+               what: &str,
+               field: &str,
+               date: &str|
+     -> std::result::Result<(), (usize, String)> {
         if !parses(date) {
             return Err((
                 i,
@@ -142,9 +149,7 @@ pub fn check_dates(ops: &[BatchOp], now: &str, floor: Option<&str>) -> std::resu
         {
             return Err((
                 i,
-                format!(
-                    "{what}: {field} '{date}' is before the project's first commit ({floor})"
-                ),
+                format!("{what}: {field} '{date}' is before the project's first commit ({floor})"),
             ));
         }
         Ok(())
@@ -262,7 +267,12 @@ pub fn import(
             ));
         }
         match op {
-            BatchOp::FeatureAdd { title, history, source, .. } => {
+            BatchOp::FeatureAdd {
+                title,
+                history,
+                source,
+                ..
+            } => {
                 if history.is_none() {
                     return Err(CoreError::BatchOpFailed(
                         i,
@@ -272,7 +282,9 @@ pub fn import(
                 if source.is_none() {
                     return Err(CoreError::BatchOpFailed(
                         i,
-                        format!("feature.add '{title}' has no source: an imported item names where it came from"),
+                        format!(
+                            "feature.add '{title}' has no source: an imported item names where it came from"
+                        ),
                     ));
                 }
             }
@@ -412,10 +424,8 @@ mod tests {
         }
     }
     fn board(name: &str) -> Board {
-        let dir = std::env::temp_dir().join(format!(
-            "kanbanr-onboarding-{name}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("kanbanr-onboarding-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let store = Store::new(dir.clone());
@@ -476,14 +486,19 @@ mod tests {
             // The layout of the feature folder is the store's to choose; find the file.
             let mut found = String::new();
             for e in walk(&b.store.project_dir("demo")) {
-                if e.file_name().is_some_and(|n| n == format!("{}.yaml", f.code).as_str()) {
+                if e.file_name()
+                    .is_some_and(|n| n == format!("{}.yaml", f.code).as_str())
+                {
                     found = std::fs::read_to_string(&e).unwrap();
                 }
             }
             found
         });
         assert!(yaml.contains("created_at: 2026-03-02T09:14:00Z"), "{yaml}");
-        assert!(yaml.contains(&format!("recorded_at: {}", f.recorded_at)), "{yaml}");
+        assert!(
+            yaml.contains(&format!("recorded_at: {}", f.recorded_at)),
+            "{yaml}"
+        );
         // The creation is in the activity log under its original day, labelled.
         let log = crate::daylog::read_all::<crate::activity::Activity>(
             b.store.data_dir(),
@@ -558,7 +573,11 @@ mod tests {
                 ("Scheduled", "Completed", "2026-04-20T16:02:00Z"),
             ]
         );
-        assert!(f.history.iter().all(|t| t.imported() && t.origin == "onboarding"));
+        assert!(
+            f.history
+                .iter()
+                .all(|t| t.imported() && t.origin == "onboarding")
+        );
         assert!(f.history.iter().all(|t| t.recorded_at == f.recorded_at));
         // A status the workflow does not have is refused, the whole bundle with it.
         let bad = import(

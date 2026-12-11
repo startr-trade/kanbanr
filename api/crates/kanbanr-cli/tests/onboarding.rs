@@ -228,7 +228,10 @@ fn an_original_date_outside_the_onboarding_import_is_refused() {
     let with_history = s.bundle("history", HISTORY);
     let err = s.refused(&["batch", "--file", &with_history]);
     assert!(err.contains("kanbanr onboard import"), "{err}");
-    assert!(err.contains("operation 1") || err.contains("op 1") || err.contains("1"), "{err}");
+    assert!(
+        err.contains("operation 1") || err.contains("op 1") || err.contains("1"),
+        "{err}"
+    );
 
     let release_only = s.bundle(
         "release",
@@ -282,7 +285,10 @@ fn an_original_date_outside_the_onboarding_import_is_refused() {
     ]);
 
     assert_eq!(s.commits(), commits, "a refusal commits nothing");
-    assert!(s.snapshot() == before, "a refusal changes no file of the board");
+    assert!(
+        s.snapshot() == before,
+        "a refusal changes no file of the board"
+    );
 }
 
 /// R-4: once the import is closed, or the project holds work recorded live, a further import is
@@ -314,7 +320,13 @@ fn the_onboarding_import_is_refused_once_closed_or_after_a_live_write() {
         ),
         (
             "edited",
-            &[&["feature", "edit", "FEAT-002", "--title", "Checkout, renamed"]],
+            &[&[
+                "feature",
+                "edit",
+                "FEAT-002",
+                "--title",
+                "Checkout, renamed",
+            ]],
             "edited after its import",
         ),
         (
@@ -353,7 +365,10 @@ fn the_onboarding_import_is_refused_once_closed_or_after_a_live_write() {
         assert_eq!(s.commits(), commits, "{name}");
         assert!(s.snapshot() == before, "{name}");
         let status = s.ok(&["onboard", "status"]);
-        assert!(status.contains("a further part is refused"), "{name}: {status}");
+        assert!(
+            status.contains("a further part is refused"),
+            "{name}: {status}"
+        );
     }
 }
 
@@ -479,7 +494,10 @@ fn the_import_commit_carries_its_true_time() {
     let preview = s.ok(&["onboard", "import", "--dry-run", "--file", &file]);
     assert!(preview.contains("nothing written"), "{preview}");
     assert!(preview.contains("created 2026-03-02"), "{preview}");
-    assert!(preview.contains("v0.3.0 as v0.3.0, shipped 2026-04-21"), "{preview}");
+    assert!(
+        preview.contains("v0.3.0 as v0.3.0, shipped 2026-04-21"),
+        "{preview}"
+    );
     assert_eq!(s.commits(), commits, "a dry run commits nothing");
 
     let started = time_now();
@@ -487,7 +505,10 @@ fn the_import_commit_carries_its_true_time() {
     let finished = time_now();
     assert!(out.contains("2 item(s), 3 move(s), 1 release(s)"), "{out}");
     assert_eq!(s.commits(), commits + 1, "one part is one commit");
-    let when = s.board_git(&["log", "-1", "--format=%ct"]).parse::<i64>().unwrap();
+    let when = s
+        .board_git(&["log", "-1", "--format=%ct"])
+        .parse::<i64>()
+        .unwrap();
     assert!(
         when >= started - 1 && when <= finished + 1,
         "commit at {when}, import ran {started}..{finished}"
@@ -536,7 +557,10 @@ fn time_ordered_reads_use_original_dates_and_label_imported_history() {
         ],
         "{activity}"
     );
-    assert!(imported.iter().all(|l| l.contains("recorded ")), "{activity}");
+    assert!(
+        imported.iter().all(|l| l.contains("recorded ")),
+        "{activity}"
+    );
     let part = lines
         .iter()
         .position(|l| l.contains("onboarding import: 2 item(s), 1 release(s)"))
@@ -545,7 +569,8 @@ fn time_ordered_reads_use_original_dates_and_label_imported_history() {
         part < lines.iter().position(|l| l.contains("(imported)")).unwrap(),
         "{activity}"
     );
-    let json: serde_json::Value = serde_json::from_str(&s.ok(&["--json", "activity"])).unwrap_or_default();
+    let json: serde_json::Value =
+        serde_json::from_str(&s.ok(&["--json", "activity"])).unwrap_or_default();
     if let Some(arr) = json.as_array() {
         assert!(arr.iter().any(|a| a["recorded_at"].is_string()));
     }
@@ -562,11 +587,15 @@ fn time_ordered_reads_use_original_dates_and_label_imported_history() {
         "{shown}"
     );
     assert!(
-        shown.contains(&format!("2026-03-05 Planned -> In Progress (imported {today})")),
+        shown.contains(&format!(
+            "2026-03-05 Planned -> In Progress (imported {today})"
+        )),
         "{shown}"
     );
     assert!(
-        shown.contains(&format!("2026-04-20 In Progress -> Completed (imported {today})")),
+        shown.contains(&format!(
+            "2026-04-20 In Progress -> Completed (imported {today})"
+        )),
         "{shown}"
     );
 
