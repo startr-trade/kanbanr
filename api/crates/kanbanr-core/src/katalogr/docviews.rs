@@ -411,6 +411,7 @@ mod tests {
 
     /// FTR-016 R-11: a stored view costs the daemon at most 50 ms (median of 20 loads of a
     /// one-block doc against the fake with no delay).
+    // time-budget: a stored view's cost to the daemon
     #[test]
     fn a_stored_view_costs_the_daemon_at_most_fifty_milliseconds() {
         let (dir, store) = board("```katalogr-query\nstructure\n```\n");

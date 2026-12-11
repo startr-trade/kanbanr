@@ -1,0 +1,12 @@
+# DEF-137 fixture: one listed budget test, and a profile that replaces its threads.
+[profile.default]
+
+[[profile.default.overrides]]
+filter = 'test(=tests::listed_budget)'
+threads-required = "num-test-threads"
+
+[profile.hosted]
+
+[[profile.hosted.overrides]]
+filter = 'test(=tests::listed_budget)'
+threads-required = 1

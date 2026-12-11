@@ -763,5 +763,176 @@ class Protection(unittest.TestCase):
         self.assertEqual(jobs(workflow(CI))["verified"].get("name"), "verified")
 
 
+# --- DEF-137: a test that asserts a time budget runs with every test thread ----------------------
+CRATES = ROOT / "api" / "crates"
+BUDGET_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "time-budgets"
+MARKER = re.compile(r"^\s*// time-budget:\s*(.*)$")
+TEST_ATTR = re.compile(r"^\s*#\[(?:tokio::)?test\b")
+FN_LINE = re.compile(r"^(\s*)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)")
+MOD_LINE = re.compile(r"^(\s*)(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*\{\s*$")
+# A measured duration: `.elapsed()`, or one `Instant` taken from another (a deadline's
+# `saturating_duration_since(Instant::now())` and the Unix epoch are not measurements).
+TIMED = re.compile(r"\.elapsed\(\)|(?<!saturating_)duration_since\((?!\s*(?:std::time::)?UNIX_EPOCH)")
+FULL_THREADS = "num-test-threads"
+
+
+def module_of(path: Path) -> list[str]:
+    """The module path a file's items live in: `src/a/b.rs` is `a::b`; lib, main, mod and an
+    integration test's own file are their binary's root."""
+    parts = path.parts
+    if "tests" in parts and "src" not in parts:
+        return []
+    rel = list(parts[parts.index("src") + 1:])
+    rel[-1] = Path(rel[-1]).stem
+    if rel[-1] in ("lib", "main", "mod"):
+        rel.pop()
+    return rel
+
+
+def functions(lines: list[str]) -> list[tuple[int, int, str, list[str], bool]]:
+    """Each fn as (first line, last line, name, inline modules around it, inside a
+    `#[cfg(test)]` module), from rustfmt's indentation: a body ends at the first `}` at the fn's
+    own indentation."""
+    out, mods = [], []
+    for i, line in enumerate(lines):
+        while mods and line.rstrip() == mods[-1][0] + "}":
+            mods.pop()
+        m = MOD_LINE.match(line)
+        if m:
+            mods.append((m.group(1), m.group(2), i > 0 and lines[i - 1].strip() == "#[cfg(test)]"))
+            continue
+        m = FN_LINE.match(line)
+        if not m:
+            continue
+        end = i
+        if not line.rstrip().endswith("}"):
+            while end < len(lines) - 1 and lines[end].rstrip() != m.group(1) + "}":
+                end += 1
+        out.append((i, end, m.group(2), [mod[1] for mod in mods], any(mod[2] for mod in mods)))
+    return out
+
+
+def test_attr_line(lines: list[str], fn_at: int) -> int | None:
+    """The line of the fn's `#[test]` (or `#[tokio::test]`), if it is a test."""
+    at = fn_at - 1
+    while at >= 0 and lines[at].strip().startswith(("#[", "//")):
+        if TEST_ATTR.match(lines[at]):
+            return at
+        at -= 1
+    return None
+
+
+def time_budget_scan(crates: Path) -> tuple[dict[str, str], list[str]]:
+    """Every marked time-budget test by its full name, and what is wrong: a test that measures
+    time with no `// time-budget:` marker directly above its `#[test]`, or a `no` with no reason."""
+    budgets: dict[str, str] = {}
+    problems: list[str] = []
+    for path in sorted(crates.rglob("*.rs")):
+        if "target" in path.relative_to(crates).parts:
+            continue
+        lines = path.read_text(encoding="utf-8").splitlines()
+        rel = path.relative_to(crates).as_posix()
+        in_tests = "src" not in path.relative_to(crates).parts
+        fns = functions(lines)
+        tests = {i: test_attr_line(lines, i) for i, *_ in fns}
+        # A helper of the tests that measures time makes each test that calls it a timed one.
+        helpers = {name for i, end, name, _, test_mod in fns
+                   if tests[i] is None and (in_tests or test_mod)
+                   and any(TIMED.search(l) for l in lines[i:end + 1])}
+        for i, end, name, mods, _ in fns:
+            attr = tests[i]
+            if attr is None:
+                continue
+            body = lines[i + 1:end + 1]
+            timed = any(TIMED.search(l) for l in body) or any(
+                re.search(rf"\b{h}\s*\(", l) for h in helpers for l in body)
+            marker = MARKER.match(lines[attr - 1]) if attr > 0 else None
+            full = "::".join([*module_of(path.relative_to(crates)), *mods, name])
+            if marker is None:
+                if timed:
+                    problems.append(f"{rel}: {name} measures time with no `// time-budget:` marker")
+                continue
+            what = marker.group(1).strip()
+            if what == "no" or what.startswith("no,") or what.startswith("no "):
+                if not what[2:].strip(" ,"):
+                    problems.append(f"{rel}: {name}: a `no` marker needs a reason")
+            elif what:
+                budgets[full] = what
+            else:
+                problems.append(f"{rel}: {name}: the marker names nothing it measures")
+    return budgets, problems
+
+
+def budget_overrides(config: dict, profile: str) -> list[dict]:
+    """The overrides a profile sets that name time-budget tests (`test(=…)` in the filter)."""
+    return [o for o in config.get("profile", {}).get(profile, {}).get("overrides", [])
+            if "test(=" in str(o.get("filter", ""))]
+
+
+def filter_names(override: dict) -> set[str]:
+    return set(re.findall(r"test\(=([^)\s]+)\)", str(override.get("filter", ""))))
+
+
+def time_budget_findings(crates: Path, nextest: Path) -> list[str]:
+    """What the runner's configuration and the tests' markers disagree on, by test name."""
+    budgets, problems = time_budget_scan(crates)
+    config = tomllib.loads(nextest.read_text(encoding="utf-8"))
+    overrides = budget_overrides(config, "default")
+    if len(overrides) != 1:
+        return [*problems, f"the default profile has {len(overrides)} time-budget overrides, not one"]
+    override = overrides[0]
+    if override.get("threads-required") != FULL_THREADS:
+        problems.append(f"the time-budget override asks for {override.get('threads-required')!r} "
+                        f"threads, not {FULL_THREADS!r}")
+    listed = filter_names(override)
+    problems += [f"{name} asserts a time budget and is not in the override's filter"
+                 for name in sorted(set(budgets) - listed)]
+    problems += [f"{name} is in the override's filter and is not a marked time-budget test"
+                 for name in sorted(listed - set(budgets))]
+    # nextest applies a profile's own overrides first, then the default profile's: a profile
+    # that sets threads-required again for these tests would replace the default's.
+    for profile, body in config.get("profile", {}).items():
+        if profile == "default":
+            continue
+        for o in body.get("overrides", []):
+            if "threads-required" in o and o["threads-required"] != FULL_THREADS:
+                problems.append(f"the {profile} profile sets threads-required to "
+                                f"{o['threads-required']!r} over the time-budget override")
+    return problems
+
+
+class Budgets(unittest.TestCase):
+    """DEF-137: a test that asserts a time budget runs while no other test runs, in every profile."""
+
+    def test_every_time_budget_test_takes_every_test_thread_in_each_profile(self) -> None:
+        """R-1: each marked test is in the default profile's override, which asks for every test
+        thread, and no other profile replaces it."""
+        budgets, _ = time_budget_scan(CRATES)
+        self.assertTrue(budgets, "no test is marked `// time-budget:`")
+        config = tomllib.loads(NEXTEST.read_text(encoding="utf-8"))
+        [override] = budget_overrides(config, "default")
+        self.assertEqual(override["threads-required"], FULL_THREADS)
+        self.assertEqual(sorted(filter_names(override)), sorted(budgets))
+        profiles = [p for p in config["profile"] if p != "default"]
+        self.assertIn("hosted", profiles)
+        for profile in profiles:
+            for o in config["profile"][profile].get("overrides", []):
+                self.assertNotIn("threads-required", o, f"{profile} replaces the override")
+        self.assertEqual(time_budget_findings(CRATES, NEXTEST), [])
+
+    def test_a_budget_test_outside_the_configuration_is_named(self) -> None:
+        """R-2: an unmarked timed test, a marked test missing from the filter and a `no` with no
+        reason are each named; over the repository nothing is."""
+        found = time_budget_findings(BUDGET_FIXTURE / "crates", BUDGET_FIXTURE / "nextest.toml")
+        self.assertEqual(sorted(found), sorted([
+            "demo/src/lib.rs: unmarked_budget measures time with no `// time-budget:` marker",
+            "demo/tests/reads.rs: timed_through_a_helper measures time with no `// time-budget:` marker",
+            "demo/src/lib.rs: bare_no: a `no` marker needs a reason",
+            "tests::marked_but_not_listed asserts a time budget and is not in the override's filter",
+            "the hosted profile sets threads-required to 1 over the time-budget override",
+        ]))
+        self.assertEqual(time_budget_findings(CRATES, NEXTEST), [])
+
+
 if __name__ == "__main__":
     unittest.main()

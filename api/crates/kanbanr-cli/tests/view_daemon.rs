@@ -1664,6 +1664,7 @@ fn an_accepted_non_local_bind_starts_and_says_so() {
 }
 
 /// DEF-026 R-5: `review --ui` has no flag, so a reachable KANBANR_BIND is refused.
+// time-budget: the refusal exits within 5 s
 #[test]
 fn review_ui_on_a_non_local_bind_is_refused() {
     let (base, home, data) = bind_board("review-remote");
@@ -2788,6 +2789,7 @@ fn the_plan_summary_counts_each_tab() {
 
 /// FTR-043 R-9: on a generated board the size of this project's, the Plan summary answers under
 /// 50 ms and each tab's slice under 150 ms — the median of 20 warm reads through the daemon.
+// time-budget: warm plan reads through the daemon
 #[test]
 fn the_plan_summary_and_a_tab_slice_meet_their_budgets() {
     let (base, _data) = plan_board("plan-budget", 400, 12, 12, 10);
@@ -3115,6 +3117,7 @@ fn a_release_items_route_returns_only_that_release() {
 
 /// FTR-041 R-7: on a generated board of 12 releases and 400 items, the Releases summary answers
 /// under 50 ms and a tab's slice under 150 ms — the median of 20 warm reads through the daemon.
+// time-budget: warm releases reads through the daemon
 #[test]
 fn the_releases_summary_and_a_tab_slice_meet_their_budgets() {
     use kanbanr_core::releases::{Release, ReleaseState};
@@ -3186,6 +3189,7 @@ fn the_releases_summary_and_a_tab_slice_meet_their_budgets() {
 /// FTR-078 R-18: on a generated board of 400 items, the Board's `/readiness` answers under 50 ms,
 /// the median of 20 warm reads through the daemon (a memo hit). The cold reads of `/readiness`
 /// and `/critical-path` are printed, not asserted.
+// time-budget: warm board reads through the daemon
 #[test]
 fn the_board_reads_meet_their_budget() {
     let (base, _data) = releases_board("board-reads-budget", 400, &[]);
@@ -3221,6 +3225,7 @@ fn the_board_reads_meet_their_budget() {
 /// FTR-076 R-10: on a generated board of 12 shipped releases, 60 lessons and 400 items serving
 /// three goals, the Charter page's progress read answers under 50 ms, the median of 20 warm reads
 /// through the daemon. The cold read is printed, not asserted.
+// time-budget: the warm charter progress read through the daemon
 #[test]
 fn the_charter_progress_read_meets_its_budget() {
     use kanbanr_core::releases::{Release, ReleaseState};

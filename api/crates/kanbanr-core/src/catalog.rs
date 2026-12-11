@@ -2029,6 +2029,7 @@ mod tests {
     }
 
     /// R-12: 40 rows over 40 docs of 20 KB and 2,000 items, each source read once, under 200 ms.
+    // time-budget: the catalog status over 40 docs and 2,000 items
     #[test]
     fn status_reads_each_source_once_within_budget() {
         let (store, dir) = temp_store();

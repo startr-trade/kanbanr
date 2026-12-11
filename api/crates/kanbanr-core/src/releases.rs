@@ -7828,6 +7828,7 @@ pub(crate) mod tests {
     mod perf {
         use super::*;
 
+        // time-budget: no, the time is printed, not asserted
         #[test]
         #[ignore]
         fn plan_promotion_on_a_candidate() {
@@ -12375,6 +12376,7 @@ echo "# structure of $PWD" > "$out/v1-aaaa.md"
     /// FTR-016 R-8: a snapshot that fails or runs past its time leaves the cut whole: the tag and
     /// the shipment stand, the reason is recorded, and no partial folder is left in the docs.
     #[cfg(unix)]
+    // time-budget: a failing or slow snapshot ends within 20 s
     #[test]
     fn a_snapshot_that_fails_or_times_out_leaves_the_cut_whole() {
         for (name, body, secs, wants) in [

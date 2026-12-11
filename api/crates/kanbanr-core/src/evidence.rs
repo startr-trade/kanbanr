@@ -2339,6 +2339,7 @@ some unrelated line ... ok";
  \u{2713} src/money.test.ts > rejects negatives 4ms
 \u{2713} built in 163ms";
 
+    // time-budget: no, the time is printed, not asserted
     #[test]
     fn capture_reads_vitest5_lines_with_durations() {
         let r = parse_results(VITEST_5_1);
@@ -2500,6 +2501,7 @@ UNEXPECTED SUCCESS: test_xpass (tests.test_basket.BasketTests.test_xpass)
 Ran 9 tests in 0.002s
 FAILED (failures=2, errors=1, skipped=1, expected failures=1, unexpected successes=1)";
 
+    // time-budget: no, the time is printed, not asserted
     #[test]
     fn unittest_verbose_lines_are_read_as_dotted_names() {
         assert!(UNITTEST_3_14.contains("test_sub) ... \n  test_sub"));

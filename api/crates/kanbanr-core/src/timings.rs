@@ -950,6 +950,7 @@ mod tests {
     /// file). Then the reads the routes make from disk, bounded (`last_for_read`, `report_read`
     /// over the 50-run window since the baseline), within the same budgets. The budgets are a release
     /// build's; a debug build is given ten times as long, and the times are printed either way.
+    // time-budget: timing reads over 500 runs
     #[test]
     fn reads_stay_within_budget_on_500_runs() {
         // 100 items of 13 tests each.

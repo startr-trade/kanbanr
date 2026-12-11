@@ -1825,6 +1825,7 @@ mod tests {
 
     /// FTR-062 R-2: with the one slot held, a task build asks first and a critical-path build
     /// second; when the slot is freed the critical-path build runs first.
+    // time-budget: a 10 s bound on the queued builds' turn
     #[test]
     fn a_critical_path_task_takes_the_next_free_slot_first() {
         let dir = scratch("priority");
@@ -1883,6 +1884,7 @@ mod tests {
 
     /// FTR-062 R-3: a run under a task writes one row naming the task, its slot, how long it
     /// waited (above 0 when it waited) and its exit status.
+    // time-budget: a 10 s bound on each queued build's turn
     #[test]
     fn each_run_is_recorded_with_its_task_wait_and_run_time() {
         let dir = scratch("rows");
@@ -2230,6 +2232,7 @@ mod tests {
 
     /// FTR-062 R-10: taking a free slot, recording the row and giving the slot back adds under
     /// 200 ms to a command (median of five).
+    // time-budget: a free slot's cost to a command, and the web key's read
     #[test]
     fn a_free_slot_adds_under_200_ms() {
         let dir = scratch("budget");

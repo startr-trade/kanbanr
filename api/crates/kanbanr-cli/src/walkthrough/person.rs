@@ -1884,6 +1884,7 @@ pub(crate) mod tests {
     /// FTR-037 R-9: with `--pause-at-decisions`, the run waits until the record the decision changes
     /// has changed on the board (the person acted on the monitor), then goes on; it does not wait
     /// forever when nothing changes.
+    // time-budget: the wait ends before its own limit once the board changed
     #[test]
     fn pause_at_decisions_waits_for_the_board_to_change() {
         let (_run, base, monitor) = scratch_board("pause");

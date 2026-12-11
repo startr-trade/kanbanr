@@ -538,6 +538,7 @@ mod tests {
     /// the status its last move entered. A history of 500 items with three moves each is one
     /// load and one flush: one file per item, under its final status only, and each activity day
     /// file written once.
+    // time-budget: an import of many moves
     #[test]
     fn imported_moves_carry_their_original_dates_in_history() {
         let b = board("r2");

@@ -1430,6 +1430,7 @@ mod tests {
     /// build, the project's items once read; three times that, 900 ms, in a debug build (the
     /// coordinator's decision on T4's question, 17 Nov 2026). The board read is timed apart and
     /// printed, as are the times.
+    // time-budget: the plan over 3,000 tasks
     #[test]
     fn the_plan_stays_within_budget_on_3000_tasks() {
         let b = Board::new("budget");

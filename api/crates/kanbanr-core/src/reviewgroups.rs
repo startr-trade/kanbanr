@@ -3390,6 +3390,7 @@ mod perf {
     const MAX_LOADS: u64 = 3;
 
     /// The counts, whatever the build: a cold summary over a small board and a code repository.
+    // time-budget: no, counts history walks and board loads; the time is not asserted
     #[test]
     fn a_cold_summary_walks_history_once_and_loads_the_board_a_few_times() {
         let (store, dir, code) = generated_board_with_history(&SMALL);
@@ -3406,6 +3407,7 @@ mod perf {
     }
 
     /// R-8: a cold summary on a board shaped like this one, in release, with the code repository.
+    // time-budget: the cold and warm review summary
     #[test]
     #[ignore = "a timing budget: run with --ignored in release"]
     fn the_summary_answers_cold_within_budget() {
@@ -3437,6 +3439,7 @@ mod perf {
     }
 
     /// R-10: the outline from the config alone, cold.
+    // time-budget: the cold review outline
     #[test]
     #[ignore = "a timing budget: run with --ignored in release"]
     fn the_outline_answers_cold_within_budget() {

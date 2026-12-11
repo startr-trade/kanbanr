@@ -819,6 +819,7 @@ fn serve_with_code(data: &Path, project: &str, repo: &Path) -> String {
     panic!("the daemon did not come up on {bind}");
 }
 
+// time-budget: the latest drift read through the daemon
 #[test]
 fn drift_latest_answers_from_the_last_run_without_computing() {
     let scratch = Scratch::new("drift-latest");

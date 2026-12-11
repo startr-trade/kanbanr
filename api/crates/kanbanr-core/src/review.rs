@@ -1654,6 +1654,7 @@ mod perf {
 
     /// DEF-022 R-4: the review queue on 2,500 commits, 70 items and 490 doc references.
     /// Run: `cargo test -p kanbanr-core --release review::perf -- --ignored --nocapture`
+    // time-budget: the review queue on a long history
     #[test]
     #[ignore = "a timing measure; run it on its own in release"]
     fn review_on_a_board_with_many_commits_and_doc_refs() {

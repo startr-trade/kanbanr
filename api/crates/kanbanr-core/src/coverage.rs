@@ -1180,6 +1180,7 @@ mod tests {
 
     /// FEAT-197 R-15: the snapshot reads only the rules' source docs, once each, and builds in
     /// under 2 s in a debug build with 2,000 items and 200 source docs.
+    // time-budget: the coverage snapshot over 2,000 items
     #[test]
     fn snapshot_reads_only_source_docs_linearly() {
         let (store, dir) = temp("perf");

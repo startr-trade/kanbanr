@@ -393,6 +393,7 @@ fn the_summary_counts_each_group_and_hides_the_empty_ones() {
 /// that item's entry and nothing else; a manual row's key, `<CODE>/<R-n>/<test>`, arrives
 /// percent-encoded; and on a generated 400-item board the row answers faster than the summary
 /// computes cold, because it reads `review::entry` for one item, never the whole queue.
+// time-budget: one row's read against the cold summary
 #[test]
 fn a_rows_evidence_is_read_alone() {
     let s = Scratch::new("review-groups-row");
@@ -502,6 +503,7 @@ fn median_read(url: &str, project: &str, path: &str, n: usize) -> std::time::Dur
 
 /// FTR-038 R-8: on a generated 400-item board, the median of 20 warm reads is under 50 ms for
 /// the summary and under 150 ms for the largest group's slice.
+// time-budget: warm review summary and group reads through the daemon
 #[test]
 fn the_summary_and_a_group_slice_meet_their_budgets() {
     let s = Scratch::new("review-groups-budget");
