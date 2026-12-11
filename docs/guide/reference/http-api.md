@@ -51,6 +51,7 @@ types the routes answer with, so it cannot fall behind them.
 | `GET /api/projects/{project}/releases` | `scope=current\|planned\|past` (optional) | JSON `ReleaseReport[]` | The project's releases, each with what it ships |
 | `GET /api/projects/{project}/releases/summary` | — | JSON `ReleasesSummary` | The Releases page's counts per tab (current, planned, past) and the tab it opens on |
 | `GET /api/projects/{project}/releases/{version}/items` | — | JSON `ReleaseItemRow[]` | One release's item table: each item's status, tests, approval and sign-offs |
+| `GET /api/projects/{project}/releases/{version}/measures` | — | JSON `MeasuresView` | One release's flow measures (FTR-127): the newest derivation of the nine outcomes, this release's targets, the previous measured release's outcomes and the checks that caught nothing in the last five measured releases |
 | `GET /api/projects/{project}/sprints` | — | JSON `Sprint[]` | The project's sprints |
 | `GET /api/projects/{project}/sprints/{sprint}` | — | JSON `SprintReport` | One sprint's report |
 | `GET /api/projects/{project}/adrs` | — | JSON `Adr[]` | The project's architecture decision records |
