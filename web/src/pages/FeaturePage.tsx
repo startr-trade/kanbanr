@@ -24,6 +24,7 @@ import { releaseLine } from "../releaseLine";
 import { currentCode } from "../aliases";
 import { byAgentText, liveScopes, scopeBanner, scopeRows } from "../agentScopes";
 import { usePageTitle } from "../usePageTitle";
+import { createdLabel, isImported, moveLabel } from "../importedDates";
 
 /** Dedicated page for one feature (epic): Specification + a tile per todo-list (newest first). */
 export default function FeaturePage() {
@@ -129,6 +130,7 @@ export default function FeaturePage() {
       )}
 
       <Provenance feature={feature} />
+      <ImportedHistory feature={feature} />
       <Definition feature={feature} project={project} />
       <LessonsFor project={project} code={feature.code} />
 
@@ -526,6 +528,27 @@ function RequirementTile({
 function TestBadge({ test }: { test: TestRef }) {
   const cls = test.state === "green" ? "done" : test.state === "red" ? "wip" : "todo";
   return <span className={`taskbadge ${cls}`}>{test.state}</span>;
+}
+
+/** An item the onboarding import recorded (FTR-131): its original creation day beside the day it
+ *  was imported, and each status move with its original date, every imported one marked so. Nothing
+ *  for an item recorded live. */
+export function ImportedHistory({ feature }: { feature: Pick<Feature, "created_at" | "recorded_at" | "history"> }) {
+  if (!isImported(feature)) return null;
+  const moves = feature.history ?? [];
+  return (
+    <div className="provenance imported-history">
+      <span className="chip">imported</span>
+      <span className="muted small">{createdLabel(feature)}</span>
+      {moves.length > 0 && (
+        <ol className="imported-moves muted small" aria-label="Status moves">
+          {moves.map((t, i) => (
+            <li key={`${t.at}-${i}`}>{moveLabel(t)}</li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
 }
 
 /** Where the feature was imported from, and the issue it is mirrored to. The source is history:

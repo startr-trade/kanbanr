@@ -8,6 +8,7 @@ import { stepsFromStages, type Step } from "./ui/stepper.ts";
 import type { Column } from "./ui/table.ts";
 import type { Tone } from "./ui/tone.ts";
 import type { Release, ReleaseItemRow, ReleasesSummary, Scope } from "./types";
+import { isImported, shippedLabel } from "./importedDates.ts";
 
 /** A page tab: the route calls the third one `past`, the page labels it Released. */
 export type ReleaseTab = "current" | "planned" | "released";
@@ -65,17 +66,23 @@ export function headerChips(r: Release, stages: string[]): HeaderChip[] {
   if (r.name) chips.push({ key: "name", text: r.name, tone: "neutral" });
   chips.push({ key: "state", text: r.state, tone: r.state === "shipped" ? "ok" : "neutral" });
   const last = stages[stages.length - 1];
-  chips.push({
-    key: "stage",
-    text: r.stage ? `stage ${r.stage}` : "not yet a candidate",
-    tone: r.stage && r.stage === last ? "ok" : "neutral",
-  });
+  // A release recorded from history never passed through the stages (FTR-131): no stage chip.
+  if (!isImported(r)) {
+    chips.push({
+      key: "stage",
+      text: r.stage ? `stage ${r.stage}` : "not yet a candidate",
+      tone: r.stage && r.stage === last ? "ok" : "neutral",
+    });
+  }
   if (r.target) chips.push({ key: "target", text: `target ${r.target}`, tone: "neutral" });
   if (r.tagged_at && r.state !== "shipped" && !r.superseded_by) {
     chips.push({ key: "tagged", text: "tagged, not released yet", tone: "warn" });
   }
   if (r.superseded_by) chips.push({ key: "superseded", text: `Superseded by ${r.superseded_by}`, tone: "warn" });
-  if (r.shipped_at) chips.push({ key: "shipped", text: `shipped ${r.shipped_at.slice(0, 10)}`, tone: "neutral" });
+  // A release recorded from history says so beside its own date (FTR-131).
+  const shipped = shippedLabel(r);
+  if (shipped) chips.push({ key: "shipped", text: shipped, tone: "neutral" });
+  if (isImported(r)) chips.push({ key: "history", text: "from history", tone: "neutral" });
   const n = (r.items ?? []).length;
   const finished = r.finished ?? 0;
   const pct = n ? Math.round((finished / n) * 100) : 0;
@@ -92,6 +99,8 @@ export function headerChips(r: Release, stages: string[]): HeaderChip[] {
  * it shows as not reached.
  */
 export function stepperSteps(r: Release, stages: string[]): Step[] {
+  // A release recorded from history ran no stage (FTR-131): it has no track to draw.
+  if (isImported(r)) return [];
   const history = (r.stages ?? []).map((c) => ({ stage: c.stage, at: c.at, by: c.by }));
   return stepsFromStages(
     stages.map((s) => ({ key: s, label: s })),

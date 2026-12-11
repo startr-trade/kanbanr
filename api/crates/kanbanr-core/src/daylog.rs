@@ -147,6 +147,37 @@ pub fn append<T: Serialize + DeserializeOwned + Dated>(
     }
 }
 
+/// Append many entries at once (FTR-131): grouped by day, each day file read and written once and
+/// kept ordered by time. An import of history with entries across hundreds of days costs one
+/// read and one write per day it touches, not one per entry. Unlike [`append`] a failure is
+/// returned: the caller writes these as part of a write that must succeed or be restored.
+pub fn append_many<T: Serialize + DeserializeOwned + Dated>(
+    data_dir: &Path,
+    project: &str,
+    name: &str,
+    entries: Vec<T>,
+) -> crate::Result<()> {
+    if entries.is_empty() || !data_dir.join("projects").join(project).is_dir() {
+        return Ok(());
+    }
+    migrate::<T>(data_dir, project, name);
+    let folder = dir(data_dir, project, name);
+    std::fs::create_dir_all(&folder)?;
+    let mut by_day: std::collections::BTreeMap<String, Vec<T>> = std::collections::BTreeMap::new();
+    for entry in entries {
+        by_day.entry(day_of(entry.at())).or_default().push(entry);
+    }
+    for (day, mut day_entries) in by_day {
+        let file = folder.join(format!("{day}.yaml"));
+        let mut existing: Vec<T> = read_file(&file);
+        existing.append(&mut day_entries);
+        // A stable sort: entries with the same time keep the order they were given in.
+        existing.sort_by(|a, b| a.at().cmp(b.at()));
+        crate::atomic::write(&file, crate::yaml::to_string(&existing)?)?;
+    }
+    Ok(())
+}
+
 /// Split a pre-folder single file into the days its entries name, then remove it. Runs once, on the
 /// first append; a board that never writes again keeps working because `read` still consults the old
 /// file. Nothing is dropped: an entry whose timestamp cannot be parsed lands in `undated.yaml`.
@@ -208,6 +239,62 @@ mod tests {
         assert!(!dir.join("projects").join("gone").exists());
         crate::activity::append(&dir, "kept", "A", "edit", None);
         assert!(dir.join("projects").join("kept").join("activity").is_dir());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// FTR-131: `append_many` writes each day file once, each holding its own day's entries in time
+    /// order, merged with what the day already held.
+    #[test]
+    fn append_many_writes_each_day_file_once_in_time_order() {
+        let dir = std::env::temp_dir().join(format!("kanbanr-daylog-many-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("projects").join("demo")).unwrap();
+        let entry = |time: &str, message: &str| crate::activity::Activity {
+            time: time.to_string(),
+            actor: "t".into(),
+            message: message.to_string(),
+            item: None,
+            by_agent: None,
+            origin: String::new(),
+            recorded_at: "2026-12-11T06:30:12Z".into(),
+        };
+        // One entry already on a day the import touches.
+        crate::daylog::append(
+            &dir,
+            "demo",
+            "activity",
+            entry("2026-03-05T12:00:00Z", "already there"),
+        );
+        crate::daylog::append_many(
+            &dir,
+            "demo",
+            "activity",
+            vec![
+                entry("2026-04-20T16:02:00Z", "late"),
+                entry("2026-03-05T10:00:00Z", "early"),
+                entry("2026-03-02T09:14:00Z", "first"),
+                entry("2026-03-05T18:00:00Z", "evening"),
+            ],
+        )
+        .unwrap();
+        let folder = dir.join("projects").join("demo").join("activity");
+        let mut files: Vec<String> = std::fs::read_dir(&folder)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        files.sort();
+        assert_eq!(
+            files,
+            ["2026-03-02.yaml", "2026-03-05.yaml", "2026-04-20.yaml"]
+        );
+        let day: Vec<crate::activity::Activity> = super::read_file(&folder.join("2026-03-05.yaml"));
+        let messages: Vec<&str> = day.iter().map(|a| a.message.as_str()).collect();
+        assert_eq!(messages, ["early", "already there", "evening"]);
+        assert!(day.iter().all(|a| a.recorded_at == "2026-12-11T06:30:12Z"));
+        // An empty batch writes nothing and succeeds.
+        crate::daylog::append_many::<crate::activity::Activity>(&dir, "demo", "activity", vec![])
+            .unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

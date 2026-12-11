@@ -537,6 +537,8 @@ pub fn baseline(store: &Store, id: &str) -> Result<Option<Baseline>> {
     Ok(releases
         .iter()
         .filter(|r| r.state == crate::releases::ReleaseState::Shipped && !r.shipped_at.is_empty())
+        // A release recorded from history was not timed by the board (FTR-131).
+        .filter(|r| !r.from_history())
         .max_by(|a, b| crate::cmp_instants(&a.shipped_at, &b.shipped_at))
         .map(|r| Baseline {
             version: r.version.clone(),

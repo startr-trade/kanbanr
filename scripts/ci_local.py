@@ -139,6 +139,7 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "A candidate whose preparation changed offers Promote to candidate again": LOCAL,
             "Every monitor page names what it shows in its title": LOCAL,
             "A release's measures put the fix-loop touches first, against their targets": LOCAL,
+            "Imported history is labelled with its original dates and the import day": LOCAL,
             "A release button names the release and asks first": LOCAL,
             "A release's notes show and are edited from the Releases page": LOCAL,
             "An item says which release it shipped in": LOCAL,

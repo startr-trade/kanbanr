@@ -307,7 +307,23 @@ Each write appends to the activity log and commits the data repo. The **batch** 
 `{ "operations": [ { "op": "...", ... } ] }` with op types `feature.add`, `feature.edit`,
 `feature.move`, `milestone.add`, `todo.add`, `task.add`, `task.edit`, `task.state`, `doc.folder`,
 `doc.write`; created items may carry a `ref` alias later ops reference; the first failure names
-its index.
+its index. A batch carrying an original date (a `feature.add` with `history`, or a
+`release.record`) is refused: those go only to the onboarding import.
+
+Retrospective onboarding (FTR-131) has three routes, under the write lock like every other write:
+
+- `POST /projects/{p}/onboarding/import`, body `{operations, message, dry_run, floor}`: one part of
+  the project's history under its original dates. The bundle is a batch bundle whose `feature.add`
+  ops carry `source` and `history: {created_at, moves: [{to, at}]}`, and whose `release.record` ops
+  (`version`, `name`, `shipped_at`, `tag`, `tag_commit`, `items`, `source`) record releases shipped
+  before the board; `floor` is the earliest date allowed (the CLI sends the code repository's first
+  commit). Answers `{results, items, moves, releases, skipped}`; the commit message is the
+  bundle's, else `onboarding import: N item(s), M release(s)`. Refused, changing nothing, once the
+  import is closed or the project holds work recorded live, or when a date fails its checks (the
+  refusal names the op).
+- `POST /projects/{p}/onboarding/close`: close the import; answers `onboarding.yaml`.
+- `GET /projects/{p}/onboarding`: `{state: never|open|closed, parts, closed_at, closed_by,
+  live_work}`, `live_work` naming the first piece of work recorded live, or null. Internal.
 
 `POST /projects/{p}/features/{code}/todos/{todo}/tasks` (and the batch op `task.add`) takes, beside
 `text` and `key`, what the task records (FTR-060), each optional: `depends_on` (task refs: `T3`,

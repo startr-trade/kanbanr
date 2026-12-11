@@ -389,6 +389,18 @@ somewhere else, so it isn't lost and doesn't stay a second, conflicting plan.
 Later, `kanbanr sources` (run in the project folder) shows whether file sources still exist;
 `kanbanr sources --write` records the ones that are gone, and the monitor labels them.
 
+**A project with history, under its original dates (FTR-131).** When the user wants the board to
+read as the record of what already happened and when, bring the history in with
+`kanbanr onboard import`, not `batch`, before any work is recorded live. Each `feature.add` carries
+its `source` and `"history": {"created_at": "<RFC 3339>", "moves": [{"to": "<status>", "at":
+"<RFC 3339>"}]}`; each release that shipped before the board is a `release.record` op with
+`version`, `shipped_at`, `tag`, `items` and `source`. Every date is a full timestamp with a time of
+day, taken from the tracker or the repository, never guessed. Preview with `--dry-run` and show it
+to the user, import in parts if it is large, check `kanbanr onboard status`, then close it with
+`kanbanr onboard close` once the user confirms the history is complete. Original dates go nowhere
+else: no other command takes one, and an imported item that is then edited or moved, or any item
+added by hand, ends the window for further parts.
+
 ## GitHub issue mirror (optional)
 
 Kanbanr can keep GitHub issues in step with the board, **one way**: Kanbanr is the source of truth

@@ -120,6 +120,10 @@
             "description": "Where a verdict was taken (DEF-028); empty for any other change.",
             "type": "string"
           },
+          "recorded_at": {
+            "description": "When the onboarding import recorded this entry (FTR-131); `time` is then the original\ndate of what it describes. Absent on every entry recorded live.",
+            "type": "string"
+          },
           "time": {
             "description": "RFC3339 timestamp.",
             "type": "string"
@@ -3146,6 +3150,7 @@
             "type": "string"
           },
           "created_at": {
+            "description": "When the item was created. For an item brought in by the onboarding import (FTR-131) this\nis its original date, and `recorded_at` holds when the import recorded it.",
             "type": "string"
           },
           "defect": {
@@ -3227,6 +3232,10 @@
               "string",
               "null"
             ]
+          },
+          "recorded_at": {
+            "description": "When the onboarding import recorded this item (FTR-131). Present only on an imported item,\nso it is also the label that marks one; absent on every item recorded live.",
+            "type": "string"
           },
           "release": {
             "description": "The release this item is planned into (FEAT-120), for projects that use releases.",
@@ -3330,6 +3339,7 @@
             "type": "string"
           },
           "created_at": {
+            "description": "When the item was created. For an item brought in by the onboarding import (FTR-131) this\nis its original date, and `recorded_at` holds when the import recorded it.",
             "type": "string"
           },
           "defect": {
@@ -3408,6 +3418,10 @@
               "string",
               "null"
             ]
+          },
+          "recorded_at": {
+            "description": "When the onboarding import recorded this item (FTR-131). Present only on an imported item,\nso it is also the label that marks one; absent on every item recorded live.",
+            "type": "string"
           },
           "release": {
             "description": "The release this item is planned into (FEAT-120), for projects that use releases.",
@@ -4632,6 +4646,10 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "imported": {
+            "description": "The onboarding import recorded it (FTR-131): its dates are original dates, labelled as\nimported wherever they are shown.",
+            "type": "boolean"
           },
           "kind": {
             "type": "string"
@@ -8098,6 +8116,10 @@
             "description": "The item or ADR it is about; absent for a release.",
             "type": "string"
           },
+          "imported": {
+            "description": "What it records was recorded by the onboarding import (FTR-131): `at` is an original date.",
+            "type": "boolean"
+          },
           "kind": {
             "description": "`adr`, `approval`, `signoff`, `ratify`, `release-stage` or `shipped`.",
             "type": "string"
@@ -8704,6 +8726,10 @@
             "description": "The cut release this patches (FEAT-184); empty for an ordinary release.",
             "type": "string"
           },
+          "recorded_at": {
+            "description": "When the onboarding import recorded this release from history (FTR-131); `shipped_at` is\nthen its original date. Absent on every release made on the board.",
+            "type": "string"
+          },
           "shipped": {
             "description": "What shipped in it.",
             "items": {
@@ -8725,6 +8751,10 @@
             "$ref": "#/components/schemas/ReleaseSnapshot",
             "description": "What the cut saved of katalogr's views of the docs, or why it saved nothing (FTR-016). Empty\non a release cut before this existed, or one never tagged."
           },
+          "source": {
+            "$ref": "#/components/schemas/Source",
+            "description": "Where a release recorded from history was recorded from (FTR-131): the same provenance an\nimported item keeps, `imported_at` the import's time and `key` `\"{system}:{ref}\"`."
+          },
           "stage": {
             "description": "Where the release is now, from `cadence.release_stages` (FEAT-183). Empty until first\npromoted: a release added before stages existed reads as \"not yet a candidate\".",
             "type": "string"
@@ -8742,6 +8772,10 @@
           },
           "superseded_by": {
             "description": "The patch release that replaced this one after its tag's CI run failed (FTR-026). The tag\nstays in git; the release never ships.",
+            "type": "string"
+          },
+          "tag": {
+            "description": "The tag the release shipped under, as recorded from history (FTR-131).",
             "type": "string"
           },
           "tag_commit": {
@@ -11197,6 +11231,10 @@
           },
           "override": {
             "description": "Why a gate was passed over, when it was (FEAT-113). Absent on an ordinary move.",
+            "type": "string"
+          },
+          "recorded_at": {
+            "description": "When the onboarding import recorded this move (FTR-131); `at` is then its original date.\nAbsent on every move recorded live.",
             "type": "string"
           },
           "to": {

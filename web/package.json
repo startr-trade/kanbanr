@@ -18,6 +18,7 @@
     "check:release-again": "node scripts/check-release-again.mjs",
     "check:page-title": "node scripts/check-page-title.mjs",
     "check:release-measures": "node scripts/check-release-measures.mjs",
+    "check:imported-dates": "node scripts/check-imported-dates.mjs",
     "check:release-confirm": "node scripts/check-release-confirm.mjs",
     "check:release-notes": "node scripts/check-release-notes.mjs",
     "check:release-line": "node scripts/check-release-line.mjs",

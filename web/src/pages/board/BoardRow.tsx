@@ -4,6 +4,7 @@
  */
 import { Link } from "react-router-dom";
 import type { BoardItem } from "../../boardModel.ts";
+import { isImported } from "../../importedDates.ts";
 
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
@@ -24,6 +25,7 @@ export function BoardRow(p: { project: string; b: BoardItem; finished?: boolean 
         </span>
       )}
       {!p.finished && b.daysIn !== null && <span className="board-row-fact">{days(b.daysIn)}</span>}
+      {isImported(i) && <span className="board-row-fact">imported</span>}
     </li>
   );
 }

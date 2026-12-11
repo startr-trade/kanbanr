@@ -111,6 +111,17 @@ pub struct Release {
     /// Set once; empty on a release whose notes were written before it was recorded.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub notes_path: String,
+    /// When the onboarding import recorded this release from history (FTR-131); `shipped_at` is
+    /// then its original date. Absent on every release made on the board.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub recorded_at: String,
+    /// The tag the release shipped under, as recorded from history (FTR-131).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tag: String,
+    /// Where a release recorded from history was recorded from (FTR-131): the same provenance an
+    /// imported item keeps, `imported_at` the import's time and `key` `"{system}:{ref}"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<crate::models::Source>,
     /// Keys this version does not know, kept and written back unchanged, so an older binary never
     /// deletes what a newer one recorded (as `Cadence` does, FEAT-151).
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
@@ -119,6 +130,12 @@ pub struct Release {
 }
 
 impl Release {
+    /// Recorded from history by the onboarding import (FTR-131): shipped before the board
+    /// existed, without passing through the release stages.
+    pub fn from_history(&self) -> bool {
+        !self.recorded_at.is_empty()
+    }
+
     /// Tagged, not shipped, and not given up: the release waits for what its tag started
     /// (DEF-049). Derived from `tagged_at`, `state` and `superseded_by`; nothing more is stored.
     pub fn waits_on_tag(&self) -> bool {
@@ -681,7 +698,7 @@ fn remove_release(store: &Store, id: &str, version: &str) -> Result<()> {
     save(store, id, &all)
 }
 
-fn save(store: &Store, id: &str, releases: &[Release]) -> Result<()> {
+pub(crate) fn save(store: &Store, id: &str, releases: &[Release]) -> Result<()> {
     crate::atomic::write(path(store, id), crate::yaml::to_string(releases)?)?;
     Ok(())
 }
@@ -751,6 +768,108 @@ pub fn add(store: &Store, id: &str, version: &str, target: &str, name: &str) -> 
     releases.push(release.clone());
     save(store, id, &releases)?;
     Ok(release)
+}
+
+/// Record a release that shipped before the board existed (FTR-131): shipped on the bundle's
+/// `shipped_at` under its tag, holding `codes`, stamped `recorded_at = now`, with no stage and no
+/// stage history. Refused when the version exists, or when an item is not in a terminal status,
+/// was not imported, or is already in a release. Each item's `release` is set; its `updated_at`
+/// is left as its last original date. The caller writes `releases`.
+pub(crate) fn record_from_history_on(
+    releases: &mut Vec<Release>,
+    project: &mut Project,
+    pending: &mut crate::store::Pending,
+    rec: &crate::batch::ReleaseRecord,
+    codes: Vec<String>,
+    now: &str,
+) -> Result<Release> {
+    let version = rec.version.trim();
+    if version.is_empty() {
+        return Err(CoreError::Unsupported(
+            "a release needs a version (e.g. v1.2.0)".into(),
+        ));
+    }
+    if version == "summary" {
+        return Err(CoreError::Unsupported(
+            "a release cannot be called 'summary': the releases route uses that name".into(),
+        ));
+    }
+    if rec.tag.trim().is_empty() {
+        return Err(CoreError::Unsupported(format!(
+            "release {version}: a release recorded from history needs its tag"
+        )));
+    }
+    if releases.iter().any(|r| r.version == version) {
+        return Err(CoreError::Unsupported(format!("{version} already exists")));
+    }
+    let mut shipped: Vec<String> = Vec::new();
+    for code in &codes {
+        let f = project.feature(code)?;
+        if !project.config.is_terminal(&f.status) {
+            return Err(CoreError::Unsupported(format!(
+                "release {version}: {} is in {}, not a terminal status",
+                f.code, f.status
+            )));
+        }
+        if !f.imported() {
+            return Err(CoreError::Unsupported(format!(
+                "release {version}: {} was not imported; only imported items ship in a release \
+                 recorded from history",
+                f.code
+            )));
+        }
+        let in_release = f.release.clone().or_else(|| {
+            releases
+                .iter()
+                .find(|r| r.shipped.contains(&f.code))
+                .map(|r| r.version.clone())
+        });
+        if let Some(other) = in_release.filter(|r| !r.is_empty()) {
+            return Err(CoreError::Unsupported(format!(
+                "release {version}: {} is already in release {other}",
+                f.code
+            )));
+        }
+        if !shipped.contains(&f.code) {
+            shipped.push(f.code.clone());
+        }
+    }
+    for code in &shipped {
+        let f = project.feature_mut(code)?;
+        f.release = Some(version.to_string());
+        pending.persist_features.insert(code.clone());
+    }
+    let release = Release {
+        version: version.to_string(),
+        name: rec.name.trim().to_string(),
+        state: ReleaseState::Shipped,
+        shipped_at: rec.shipped_at.clone(),
+        shipped,
+        tag_commit: rec.tag_commit.trim().to_string(),
+        recorded_at: now.to_string(),
+        tag: rec.tag.trim().to_string(),
+        source: history_source(rec, now),
+        ..Release::default()
+    };
+    releases.push(release.clone());
+    Ok(release)
+}
+
+/// The provenance a release recorded from history keeps (FTR-131): the op's source, stamped with
+/// the import's time, its key `"{system}:{ref}"` when not given.
+pub(crate) fn history_source(
+    rec: &crate::batch::ReleaseRecord,
+    now: &str,
+) -> Option<crate::models::Source> {
+    rec.source.clone().map(|mut src| {
+        if src.key.trim().is_empty() {
+            src.key = src.derive_key(&rec.version);
+        }
+        if src.imported_at.trim().is_empty() {
+            src.imported_at = now.to_string();
+        }
+        src
+    })
 }
 
 /// Remove a release that holds nothing: planned, no stage, no branch, no notes, no patch of it and

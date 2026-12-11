@@ -252,6 +252,9 @@ pub struct Recent {
     pub words: String,
     /// The monitor page that shows it.
     pub to: String,
+    /// What it records was recorded by the onboarding import (FTR-131): `at` is an original date.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub imported: bool,
 }
 
 /// One activity entry, in plain words.
@@ -634,6 +637,7 @@ fn recent(
             code: Some(a.id.clone()),
             words: format!("{} {}: {}", a.id, a.status, cut(&a.title)),
             to: format!("/p/{p}/docs/file/{}", a.path),
+            imported: false,
         });
     }
     for f in &project.features {
@@ -644,6 +648,7 @@ fn recent(
             code: Some(f.code.clone()),
             words: format!("{} {} {what}", f.code, cut(&f.title)),
             to: format!("/p/{p}/feature/{}", f.code),
+            imported: false,
         };
         if def.approvals.is_empty() {
             // A record from before the approval history: the current approval alone.
@@ -693,6 +698,7 @@ fn recent(
                 code: None,
                 words: format!("{words}{}", on_the_monitor(&c.origin)),
                 to: to.clone(),
+                imported: false,
             });
         }
         if !r.shipped_at.is_empty() {
@@ -700,8 +706,13 @@ fn recent(
                 at: r.shipped_at.clone(),
                 kind: "shipped".into(),
                 code: None,
-                words: format!("{} shipped{}", r.version, on_the_monitor(&r.shipped_origin)),
+                words: if r.from_history() {
+                    format!("{} shipped as {} (imported)", r.version, r.tag)
+                } else {
+                    format!("{} shipped{}", r.version, on_the_monitor(&r.shipped_origin))
+                },
                 to: to.clone(),
+                imported: r.from_history(),
             });
         }
     }

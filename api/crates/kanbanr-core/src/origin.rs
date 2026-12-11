@@ -145,6 +145,8 @@ pub fn stamps_origin(method: &str, path: &str) -> bool {
                 | ["projects", _, "decisions", "delegations", _, "revoke"]
                 | ["projects", _, "features", _, "move"]
                 | ["projects", _, "batch"]
+                // An onboarding part says where it was imported from (FTR-131).
+                | ["projects", _, "onboarding", "import"]
                 // A manual check's retirement says where it was made (DEF-113).
                 | ["projects", _, "features", _, "tests", _, _, "retire"]
                 // A baseline proposal, a withdrawal and a pack added say where they came from

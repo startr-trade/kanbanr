@@ -17,6 +17,7 @@ import { to } from "../overviewLinks";
 import type { CompactIndex, DriftLatest, GoalFacts, Overview, Recent } from "../types";
 import "./OverviewPage.css";
 import { usePageTitle } from "../usePageTitle";
+import { isImported } from "../importedDates";
 
 /** The most action cards Needs you shows; past it, the last card opens the drawer. */
 const MAX_CARDS = 5;
@@ -271,6 +272,7 @@ function RecentSection(p: { recent: Recent[]; today: string }): JSX.Element {
         {p.recent.map((r, i) => (
           <li key={`${r.at}-${i}`}>
             <time dateTime={r.at}>{r.at.slice(0, 10)}</time> <Link to={r.to}>{r.words}</Link>
+            {isImported(r) && !r.words.includes("(imported)") && <span className="muted small"> (imported)</span>}
           </li>
         ))}
       </ul>

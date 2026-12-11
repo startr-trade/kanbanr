@@ -35,6 +35,7 @@ sibling cannot be.
         │   └── <version>/<time>.yaml    # one derivation, written once: window, record digests, outcomes, notes; the newest is shown
         ├── pins/<CODE>/<rev>.md        # a spec as a design sign-off saw it, written once (FTR-023)
         ├── charter.yaml                # purpose, goals, non-goals, stakeholders, adopted_at (FEAT-046)
+        ├── onboarding.yaml             # the onboarding import's parts and when it was closed (FTR-131)
         ├── baseline.yaml               # the engineering baseline: packs followed, areas, entries, revisions (FTR-033)
         ├── packs/<name>.yaml           # the applied copy of each practice pack the project follows (FTR-033)
         ├── facts.yaml                  # the project's facts: languages, runtimes, production, parts, data (FTR-005)
@@ -218,6 +219,42 @@ existed and reads as unknown; it is not back-filled. The value is kept as a stri
 older kanbanr does not know survives its write. Release stage changes also keep keys they do not
 know now; a kanbanr older than 0.6.0 that rewrites `releases.yaml` drops `origin` from them. An
 origin is a label for review, not proof of who was at the keyboard.
+
+**Imported history** (FTR-131). The onboarding import records an item, its status moves and a
+release under their original dates, in the fields that always hold when something happened:
+`created_at` and `updated_at` on the item, `at` on each `history` entry, `shipped_at` on the
+release, and `time` on each activity entry, filed under the day of that date. Each of those
+entries also carries `recorded_at`, the time of the import; it is present only on imported
+entries, so it is also the label that marks one. An imported move has `origin: onboarding`. A
+release recorded from history carries `tag` (and `tag_commit` when given) and its `source`, the
+same provenance an imported item keeps (`imported_at` the import's time, `key` `"{system}:{ref}"`;
+a rerun of the part skips a release whose source key is known), and has no `stage` and no
+`stages`. No schema version change: the fields are optional, skipped when empty, and an older
+binary keeps them through its unknown-key passthrough.
+
+```yaml
+# features/<status>/<code>.yaml, an imported item
+created_at: 2026-03-02T09:14:00Z      # original
+recorded_at: 2026-12-11T06:30:12Z     # the import
+updated_at: 2026-04-20T16:02:00Z      # its last original date
+history:
+  - {at: 2026-03-05T10:00:00Z, from: Planned, to: In Progress, origin: onboarding, recorded_at: 2026-12-11T06:30:12Z}
+
+# releases.yaml, a release recorded from history
+- version: v0.3.0
+  state: shipped
+  shipped_at: 2026-04-21T08:00:00Z    # original
+  recorded_at: 2026-12-11T06:30:12Z
+  tag: v0.3.0
+  shipped: [FEAT-001]
+  source: {system: github, ref: owner/shop@v0.3.0, imported_at: 2026-12-11T06:30:12Z, key: "github:owner/shop@v0.3.0"}
+
+# onboarding.yaml
+parts:
+  - {at: 2026-12-11T06:30:12Z, by: "Name <email>", origin: terminal, items: 212, moves: 505, releases: 2}
+closed_at: 2026-12-11T07:02:40Z       # absent while open
+closed_by: "Name <email>"
+```
 
 **Side files, not new entities.** `charter.yaml`, `lessons.yaml` and `mirror.yaml` follow one
 pattern: absent means "none", empty removes the file, and none of them is part of `Project` — so

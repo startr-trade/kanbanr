@@ -28,6 +28,10 @@ pub struct Activity {
     /// Where a verdict was taken (DEF-028); empty for any other change.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub origin: String,
+    /// When the onboarding import recorded this entry (FTR-131); `time` is then the original
+    /// date of what it describes. Absent on every entry recorded live.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub recorded_at: String,
 }
 
 impl crate::daylog::Dated for Activity {
@@ -153,6 +157,7 @@ pub fn append_with(
             item: item.map(String::from),
             by_agent: by_agent.cloned(),
             origin: origin.to_string(),
+            recorded_at: String::new(),
         },
     );
 }
@@ -367,6 +372,7 @@ mod tests {
             item: None,
             by_agent: None,
             origin: String::new(),
+            recorded_at: String::new(),
         }
     }
 

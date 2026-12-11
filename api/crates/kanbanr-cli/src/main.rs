@@ -10,6 +10,7 @@ mod hooks;
 mod measurescmd;
 mod mergequeue;
 mod mirror;
+mod onboardcmd;
 mod recover;
 mod scm;
 mod self_update;
@@ -556,6 +557,11 @@ enum Command {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Retrospective onboarding (FTR-131): bring a project with history onto its board, items,
+    /// moves and releases under their original dates, in previewed parts, then close the import.
+    /// Original dates are taken nowhere else.
+    #[command(subcommand)]
+    Onboard(OnboardCmd),
     /// The project charter: why this project exists, its goals, stakeholders and non-goals.
     /// Work items link goals by id, so the board can show what each item serves. (FEAT-046)
     #[command(subcommand)]
@@ -2419,6 +2425,29 @@ struct QueryArgs {
 }
 
 #[derive(Subcommand)]
+enum OnboardCmd {
+    /// Import one part of the project's history from a JSON bundle (a batch bundle whose
+    /// `feature.add` ops carry `source` and `history: {created_at, moves: [{to, at}]}`, and whose
+    /// `release.record` ops record releases from history). Refused once the import is closed or
+    /// the project holds work recorded live.
+    Import {
+        /// Path to a JSON file; if omitted, reads the bundle from stdin.
+        #[arg(long)]
+        file: Option<String>,
+        /// Commit message for this part (one naming what it imported if omitted).
+        #[arg(long)]
+        message: Option<String>,
+        /// Check the bundle and report what it would import or skip, writing nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Close the onboarding import: a further import with original dates is refused.
+    Close,
+    /// Where the onboarding import stands: never run, open or closed, and its parts.
+    Status,
+}
+
+#[derive(Subcommand)]
 enum CharterCmd {
     /// Print the charter as markdown (or JSON with --json).
     Show,
@@ -2940,6 +2969,8 @@ fn command_access(cmd: &Command) -> Access {
             | BaselineCmd::Accept { .. }
             | BaselineCmd::Withdraw { .. } => Core,
         },
+        Command::Onboard(OnboardCmd::Status) => Read,
+        Command::Onboard(_) => Core,
         Command::Identity { .. } => Outside("`kanbanr identity` changes kanbanr itself"),
         Command::Walkthrough(cmd) => match cmd {
             walkthrough::WalkthroughCmd::Answer => Hook,
@@ -7454,6 +7485,12 @@ fn activity_text(client: &Backend, p: &str) -> anyhow::Result<String> {
                 serde_json::from_value::<kanbanr_core::agentscope::ByAgent>(a["by_agent"].clone())
                     .map(|b| format!(", {b}"))
                     .unwrap_or_default();
+            // An entry the onboarding import recorded is dated by what it describes; it says the
+            // day it was recorded too (FTR-131).
+            let by = match a["recorded_at"].as_str().filter(|r| !r.is_empty()) {
+                Some(r) => format!("{by}, recorded {}", r.get(..10).unwrap_or(r)),
+                None => by,
+            };
             let _ = writeln!(
                 out,
                 "{:<20} {:<14} {}{by}",
@@ -10851,6 +10888,25 @@ fn run(cli: &Cli) -> anyhow::Result<()> {
         Command::Sources { write } => run_sources(cli, &client, *write),
         Command::Tests { write } => run_tests(cli, &client, *write),
         Command::Charter(cmd) => run_charter(cli, &client, cmd),
+        Command::Onboard(cmd) => {
+            let p = require_project(cli)?;
+            match cmd {
+                OnboardCmd::Import {
+                    file,
+                    message,
+                    dry_run,
+                } => onboardcmd::import(
+                    &client,
+                    cli.json,
+                    &p,
+                    file.as_deref(),
+                    message.as_deref(),
+                    *dry_run,
+                ),
+                OnboardCmd::Close => onboardcmd::close(&client, cli.json, &p),
+                OnboardCmd::Status => onboardcmd::status(&client, cli.json, &p),
+            }
+        }
         Command::Mirror(cmd) => run_mirror(cli, &client, cmd),
         Command::Export { code, format } => {
             let p = require_project(cli)?;
@@ -16057,13 +16113,42 @@ fn run_release(cli: &Cli, client: &Backend, cmd: &ReleaseCmd) -> anyhow::Result<
                     _ if release_waits_on_tag(&r) => "  tagged, not released yet".to_string(),
                     _ => String::new(),
                 };
+                // A shipped release says the day it shipped; one recorded from history says so
+                // (FTR-131).
+                let shipped = match r["shipped_at"].as_str().filter(|s| !s.is_empty()) {
+                    Some(at) if r["state"] == "shipped" => {
+                        let from_history = r["recorded_at"].as_str().is_some_and(|s| !s.is_empty());
+                        format!(
+                            "  shipped {}{}",
+                            at.get(..10).unwrap_or(at),
+                            if from_history { ", from history" } else { "" }
+                        )
+                    }
+                    _ => String::new(),
+                };
                 println!(
-                    "{:<12} {:<8} {:<12} target {:<10}  {planned} item(s){waiting}",
+                    "{:<12} {:<8} {:<12} target {:<10}  {planned} item(s){waiting}{shipped}",
                     version,
                     r["state"].as_str().unwrap_or(""),
                     stage,
                     r["target"].as_str().unwrap_or("—")
                 );
+                // A release recorded from history ran no stage, and says where it came from
+                // (FTR-131).
+                if r["recorded_at"].as_str().is_some_and(|s| !s.is_empty()) {
+                    println!(
+                        "{:<12} Recorded from history: no release stages were run.",
+                        ""
+                    );
+                    if let Some(src) = r["source"].as_object() {
+                        println!(
+                            "{:<12} recorded from {} ({})",
+                            "",
+                            src.get("ref").and_then(Value::as_str).unwrap_or(""),
+                            src.get("system").and_then(Value::as_str).unwrap_or("")
+                        );
+                    }
+                }
             }
         }
         ReleaseCmd::Undo {
