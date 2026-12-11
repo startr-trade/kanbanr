@@ -8751,6 +8751,10 @@
             "$ref": "#/components/schemas/ReleaseSnapshot",
             "description": "What the cut saved of katalogr's views of the docs, or why it saved nothing (FTR-016). Empty\non a release cut before this existed, or one never tagged."
           },
+          "source": {
+            "$ref": "#/components/schemas/Source",
+            "description": "Where a release recorded from history was recorded from (FTR-131): the same provenance an\nimported item keeps, `imported_at` the import's time and `key` `\"{system}:{ref}\"`."
+          },
           "stage": {
             "description": "Where the release is now, from `cadence.release_stages` (FEAT-183). Empty until first\npromoted: a release added before stages existed reads as \"not yet a candidate\".",
             "type": "string"
