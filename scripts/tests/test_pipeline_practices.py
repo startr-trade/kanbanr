@@ -493,5 +493,49 @@ class Release(unittest.TestCase):
         self.assertEqual(len(values), 1, f"the image builds should share one refresh value, not {values}")
 
 
+CLASSES = ROOT / "scripts" / "portability-classes.yaml"
+CONTRIBUTING = ROOT / "docs" / "guide" / "project" / "contributing.md"
+CHECK_KINDS = {"leg", "lint", "test", "windows-run", "hosted", "checklist"}
+
+
+def checklist_section() -> str:
+    text = CONTRIBUTING.read_text(encoding="utf-8")
+    start = text.index("## Portability checklist")
+    end = text.find("\n## ", start + 1)
+    return text[start:] if end < 0 else text[start:end]
+
+
+class Portability(unittest.TestCase):
+    """FTR-124 R-4: each class of failure only a hosted runner caught keeps a check that exists."""
+
+    def test_every_escape_class_names_a_check_that_exists(self) -> None:
+        classes = yaml.safe_load(CLASSES.read_text(encoding="utf-8"))
+        ids = [c["id"] for c in classes]
+        self.assertEqual(len(ids), len(set(ids)), f"an id is listed twice: {ids}")
+        section = checklist_section()
+        for c in classes:
+            self.assertTrue(c.get("what") and c.get("seen"), f"{c['id']}: what and seen are required")
+            for check in [c["check"], *(c.get("also") or [])]:
+                kind, ref = check["kind"], str(check.get("ref") or "")
+                where = f"{c['id']}: {kind} {ref}"
+                self.assertIn(kind, CHECK_KINDS, where)
+                self.assertTrue(ref.strip(), f"{where}: no ref")
+                if kind in ("leg", "lint"):
+                    self.assertTrue((ROOT / ref).is_file(), f"{where}: no such file")
+                elif kind == "test":
+                    krate, _, name = ref.partition("::")
+                    name = name.rsplit("::", 1)[-1]
+                    sources = (ROOT / "api" / "crates" / krate).rglob("*.rs")
+                    self.assertTrue(any(f"fn {name}(" in p.read_text(encoding="utf-8") for p in sources),
+                                    f"{where}: no such test")
+                elif kind == "checklist":
+                    self.assertIn(ref, section, f"{where}: not in the contributing checklist")
+
+    def test_the_contributing_checklist_lists_every_class(self) -> None:
+        classes = yaml.safe_load(CLASSES.read_text(encoding="utf-8"))
+        rows = re.findall(r"^\| `([a-z0-9-]+)` \|", checklist_section(), re.M)
+        self.assertEqual(sorted(rows), sorted(c["id"] for c in classes))
+
+
 if __name__ == "__main__":
     unittest.main()

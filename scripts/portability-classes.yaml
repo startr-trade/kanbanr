@@ -1,0 +1,47 @@
+# Each class of failure that only a hosted runner caught, and the check that now catches it before
+# main is pushed, or the design checklist line that guards it (FTR-124). docs/guide/project/
+# contributing.md lists the same classes under "Portability checklist"; scripts/tests/
+# test_pipeline_practices.py (Portability) holds the two together and checks every ref exists.
+#
+# kind: leg (scripts/hosted-conditions.sh, make ci's hosted-conditions leg), lint (a script),
+# test (a named regression test, ref <crate>::<path>::<name>), windows-run (a real Windows system
+# before the release branch is pushed, else the pull request's Windows leg), hosted (only the pull
+# request's legs can catch it), checklist (a line of the design checklist; ref is its text).
+
+- id: unresolved-path
+  what: a test compares a path it was given with the resolved path the product prints
+  seen: [{release: v0.6.0, item: DEF-062}, {release: v0.8.0, item: DEF-129}]
+  check: {kind: leg, ref: scripts/hosted-conditions.sh}
+  also: [{kind: lint, ref: scripts/lint_test_paths.py}]
+
+- id: crlf-checkout
+  what: git's line-ending conversion changes the bytes a test wrote or expects
+  seen: [{release: v0.8.0, item: DEF-129}]
+  check: {kind: leg, ref: scripts/hosted-conditions.sh}
+  also: [{kind: test, ref: "kanbanr-core::git::tests::restore_to_head_ignores_autocrlf_and_leaves_the_board_clean"}]
+
+- id: cpu-count
+  what: a test assumes the developer machine's CPU count
+  seen: [{release: v0.8.0, item: DEF-129}]
+  check: {kind: leg, ref: scripts/hosted-conditions.sh}
+
+- id: fixed-time-budget
+  what: a test asserts a fixed time that a slower runner exceeds
+  seen: [{release: v0.8.0, item: DEF-129}]
+  check: {kind: checklist, ref: "A test measures against the same machine's baseline, never a fixed time."}
+
+- id: watch-events-before-start
+  what: a file watcher reports, after it starts, events its test's own setup produced
+  seen: [{release: v0.8.0, item: DEF-129}]
+  check: {kind: hosted, ref: "macOS delivers earlier events late"}
+  also: [{kind: checklist, ref: "A watcher test drains what its setup produced before it acts."}]
+
+- id: windows-folder-events
+  what: Windows reports a folder as modified when a file in it changes
+  seen: [{release: v0.8.0, item: DEF-129}]
+  check: {kind: windows-run, ref: "a real Windows system before the release branch is pushed"}
+
+- id: windows-lock-holder
+  what: Windows refuses to replace or remove a file another handle holds open
+  seen: [{release: v0.8.0, item: DEF-129}]
+  check: {kind: windows-run, ref: "a real Windows system before the release branch is pushed"}
