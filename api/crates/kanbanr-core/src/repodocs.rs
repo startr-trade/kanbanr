@@ -158,6 +158,7 @@ mod tests {
 
     fn repo_with_doc(tag: &str) -> PathBuf {
         let repo = scratch_repo(&format!("repodocs-{tag}"));
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(repo.starts_with(std::env::temp_dir()));
         std::fs::create_dir_all(repo.join("docs/guide")).unwrap();
         commit_file(&repo, "docs/guide/x.md", "on main\n", "doc");

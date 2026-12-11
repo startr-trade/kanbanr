@@ -132,6 +132,12 @@ jobs:
         if: runner.os == 'Linux'
         run: cargo clippy --locked --workspace -- -D warnings
 
+      # A test compares resolved paths or components, never a prefix or '/'-joined text of a path
+      # it was given (FTR-124, L-46): macOS and Windows print a different form of the same folder.
+      - name: Tests compare resolved paths
+        if: runner.os == 'Linux'
+        run: python3 ../scripts/lint_test_paths.py && python3 -m unittest discover -s ../scripts/tests -p 'test_lint_test_paths.py' -v
+
       # The read API's description is generated from the response types and committed (FEAT-177):
       # a response type that changed without the document being regenerated fails here.
       - name: The published OpenAPI matches the code

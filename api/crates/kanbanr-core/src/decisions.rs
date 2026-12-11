@@ -2224,6 +2224,7 @@ mod tests {
     /// git identity, and a defined feature and defect; returns what the pass tests need.
     fn conversation_board() -> (Store, std::path::PathBuf, String, String) {
         let (store, dir, defect, feature) = board();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         for code in [&defect, &feature] {
             store
@@ -3255,6 +3256,7 @@ mod tests {
         use crate::git::PushPolicy;
         use crate::write::apply_as;
         let (store, dir, defect, _) = board();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         store
             .set_feature_definition(
@@ -3322,6 +3324,7 @@ mod tests {
         std::fs::rename(dir.join(".git"), dir.join(".git-away")).unwrap();
         match grant_provenance(&store, "demo", "DLG-002") {
             Provenance::Unverifiable(why) => {
+                // path-compare: ok, the product prints the path it was given, from the same unresolved root
                 assert!(why.contains(&dir.display().to_string()), "{why}");
                 assert!(why.contains("is not a git repository"), "{why}");
             }

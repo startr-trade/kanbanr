@@ -13,7 +13,8 @@ compares the two as text passes on Linux and fails on the hosted runners. The ru
 
 - `prefix`: `.starts_with(`, `.ends_with(` or `.strip_prefix(` with an argument that is not a
   string or character literal, in a statement that names a path, unless the statement, or the
-  `let` that bound each operand in the same function, calls `canonicalize(`.
+  `let` that bound each operand in the same function, calls `canonicalize(`, or the statement
+  compares components (`file_name()`, `file_stem()`).
 - `text`: `.to_string_lossy()`, `.display()` or `.to_str()` in a statement that also compares
   (`contains(`, `starts_with(`, `ends_with(`, `assert_eq!`, `assert_ne!`, `==`); or a `let` made
   with one of them whose name is later an argument of a comparison in the same function. A
@@ -417,7 +418,7 @@ def lint(path: Path, text: str) -> list[Hit]:
         k = bisect.bisect_left(fns, a)
         lo = fns[k - 1] if k else 0
         # prefix
-        if any(p in stmt for p in _PATHISH) and "canonicalize(" not in stmt:
+        if any(p in stmt for p in _PATHISH) and not any(c in stmt for c in _CLEAN_TEXT):
             for m in _PREFIX.finditer(stmt):
                 open_at = a + m.end() - 1
                 if _LITERAL.match(masked, open_at + 1):

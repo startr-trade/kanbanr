@@ -1975,6 +1975,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let store = Store::new(dir.clone());
         // L-41: the board is this test's own, under the system temp folder.
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         store
             .init_project("demo", ProjectConfig::default_for("demo"))
@@ -2398,6 +2399,7 @@ areas:
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         for f in files {
             let path = dir.join(f);

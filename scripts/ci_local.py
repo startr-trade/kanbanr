@@ -66,6 +66,7 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "Build the monitor (web/dist)": LOCAL,
             "Check formatting (ubuntu only)": LOCAL,
             "Clippy (ubuntu only)": LOCAL,
+            "Tests compare resolved paths": LOCAL,
             "The published OpenAPI matches the code": LOCAL,
             "Test": LOCAL,
             "The run left a JUnit report with a time for every test": LOCAL,

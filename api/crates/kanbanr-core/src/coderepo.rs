@@ -1722,6 +1722,7 @@ pub(crate) mod tests {
     #[test]
     fn merge_commit_for_finds_the_merge_naming_the_item() {
         let repo = scratch_repo("merge-for");
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(repo.starts_with(std::env::temp_dir()));
         let merge = |branch: &str, file: &str, message: &str| -> String {
             create_branch_from(&repo, branch, "main").unwrap();
@@ -1773,6 +1774,7 @@ pub(crate) mod tests {
     #[test]
     fn merge_commit_for_finds_a_merge_under_an_earlier_code() {
         let repo = scratch_repo("merge-for-earlier-code");
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(repo.starts_with(std::env::temp_dir()));
         create_branch_from(&repo, "feat/FTR-001-a", "main").unwrap();
         git(&repo, &["checkout", "-q", "feat/FTR-001-a"]).unwrap();

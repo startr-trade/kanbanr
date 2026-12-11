@@ -4693,6 +4693,7 @@ requirements:
         branch: bool,
     ) -> (Store, tempdir::TempDirLike, String, std::path::PathBuf) {
         let (store, d, code, _tl) = planned_board();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         let mut cadence = store.load("demo").unwrap().config.cadence;
         cadence.git_model = true;
@@ -8750,6 +8751,7 @@ requirements:
     fn system_baseline_board() -> (Store, tempdir::TempDirLike) {
         use crate::catalog::{Catalog, Level, Row, Source as CatSource, SourceKind};
         let (store, d) = togaf_board();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         crate::catalog::save(
             &store,
@@ -8979,6 +8981,7 @@ requirements:
     #[test]
     fn the_move_into_a_docs_stage_warns_when_no_docs_are_declared() {
         let (store, _d) = togaf_board();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         store
             .set_method("demo", false, &[crate::method::Part::SystemBaseline])
@@ -9227,6 +9230,7 @@ requirements:
         use serde_json::json;
         let (store, dir) = temp_store();
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.path.starts_with(std::env::temp_dir()),
             "the test's own board"
         );
@@ -9291,6 +9295,7 @@ requirements:
         use serde_json::json;
         let (store, dir) = temp_store();
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.path.starts_with(std::env::temp_dir()),
             "the test's own board"
         );

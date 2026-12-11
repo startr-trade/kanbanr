@@ -8591,6 +8591,7 @@ pub(crate) mod tests {
         store
             .init_project("shop", ProjectConfig::default_for("shop"))
             .unwrap();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         board_history(&dir);
         set_notes_template(&store, &dir, "docs/book/{version}.md");
@@ -11090,6 +11091,7 @@ pub(crate) mod tests {
     /// `release/v1.0.1` and not merged into it: DEF-067 in v0.6.1 (DEF-077).
     fn unmerged_fix_board(tag: &str, shape: &str) -> (Store, PathBuf, PathBuf, String) {
         let (store, dir, repo) = board_and_repo(tag);
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         configure(&store, shape);
         for to in ["candidate", "main", "production"] {
@@ -11842,6 +11844,7 @@ pub(crate) mod tests {
     fn a_blocked_branch_step_reaches_the_plans_missing_list() {
         let (store, dir, repo) = board_and_repo("def071-blocked");
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.starts_with(std::env::temp_dir()),
             "the test's own board"
         );
@@ -11866,6 +11869,7 @@ pub(crate) mod tests {
     fn an_existing_branch_at_the_base_lines_tip_is_adopted_not_blocked() {
         let (store, dir, repo) = board_and_repo("def071-adopt");
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.starts_with(std::env::temp_dir()),
             "the test's own board"
         );
@@ -11931,6 +11935,7 @@ pub(crate) mod tests {
     fn an_existing_branch_that_differs_from_the_base_is_refused_with_how_it_differs() {
         let (store, dir, repo) = board_and_repo("def071-differs");
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.starts_with(std::env::temp_dir()),
             "the test's own board"
         );
@@ -11946,6 +11951,7 @@ pub(crate) mod tests {
                  {behind} behind",
                 repo.display()
             );
+            // path-compare: ok, the product prints the path it was given, from the same unresolved root
             assert!(why.contains(&counts), "{why}");
             assert!(why.contains("`git branch -D release/v1`"), "{why}");
             assert!(why.contains("move it to main"), "{why}");
@@ -11989,6 +11995,7 @@ pub(crate) mod tests {
     fn undo_keeps_an_adopted_release_branch() {
         let (store, dir, repo) = board_and_repo("def071-undo");
         assert!(
+            // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
             dir.starts_with(std::env::temp_dir()),
             "the test's own board"
         );

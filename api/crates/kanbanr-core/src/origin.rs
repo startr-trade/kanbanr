@@ -1509,6 +1509,7 @@ mod tests {
     #[test]
     fn ratifying_a_second_override_at_a_ratified_revision_records_it_and_leaves_the_queue() {
         let (store, dir) = board();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         // Gates are enforced only under an adopted charter, and only on items made after it.
         crate::charter::save(

@@ -951,6 +951,7 @@ mod tests {
             .init_project("shop", ProjectConfig::default_for("shop"))
             .unwrap();
         // The board is the test's own, under the temp dir (L-41).
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.project_dir("shop").starts_with(std::env::temp_dir()));
         crate::dispatch::dispatch(
             &store,

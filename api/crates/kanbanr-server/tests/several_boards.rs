@@ -451,6 +451,7 @@ fn the_board_list_names_each_boards_projects_and_last_commit() {
     }
     let shown = scratch.0.display().to_string();
     let resolved = scratch.0.canonicalize().unwrap().display().to_string();
+    // path-compare: ok, asserts the path is absent, which no resolution can make pass wrongly
     assert!(!body.contains(&shown), "{body}");
     assert!(!body.contains(&resolved), "{body}");
 }

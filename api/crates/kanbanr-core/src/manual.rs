@@ -637,6 +637,7 @@ mod tests {
         let first = record(&store, "demo", &r).unwrap();
         // By components, so Windows' `\\` separator compares too (DEF-062).
         assert!(
+            // path-compare: ok, a relative path compared by components
             first.ends_with(
                 std::path::Path::new("manual").join("20261112T110200Z-FEAT-002-R-17.yaml")
             ),

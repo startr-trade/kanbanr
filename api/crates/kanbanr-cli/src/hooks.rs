@@ -1175,6 +1175,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         use std::process::{Command, Stdio};
         let dir = temp_claude_dir(false);
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         let git = |cwd: &Path, args: &[&str]| {
             let out = Command::new("git")

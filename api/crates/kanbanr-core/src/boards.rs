@@ -273,6 +273,7 @@ mod tests {
             std::env::temp_dir().join(format!("kanbanr-boards-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(dir.starts_with(std::env::temp_dir()));
         dir
     }
@@ -333,6 +334,7 @@ mod tests {
             err.to_string(),
             format!(
                 "board {} has no projects/ folder: is it a kanbanr board?",
+                // path-compare: ok, the product prints the path it was given, from the same unresolved root
                 plain.display()
             )
         );
@@ -361,6 +363,7 @@ mod tests {
             err.to_string(),
             format!(
                 "boards {} and {} are both named 'a': give each board folder its own name",
+                // path-compare: ok, the product prints the path it was given, from the same unresolved root
                 first.display(),
                 second.display()
             )
@@ -439,12 +442,14 @@ mod tests {
         assert!(info[0].head_at.is_none());
         let why = info[0].history_unreadable.as_deref().unwrap();
         assert!(why.contains("not a git repository"), "{why}");
+        // path-compare: ok, asserts the path is absent, which no resolution can make pass wrongly
         assert!(!why.contains(&root.display().to_string()), "{why}");
         assert!(info[1].history_unreadable.is_none());
         assert_eq!(info[1].head, crate::git::head_commit(&repo));
         let at = info[1].head_at.as_deref().unwrap();
         time::OffsetDateTime::parse(at, &time::format_description::well_known::Rfc3339).unwrap();
         let json = serde_json::to_string(&info).unwrap();
+        // path-compare: ok, asserts the path is absent, which no resolution can make pass wrongly
         assert!(!json.contains(&root.display().to_string()), "{json}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -466,10 +471,12 @@ mod tests {
         );
         assert!(!text.contains("/srv"), "{text}");
         for reason in [
+            // path-compare: ok, builds an error message for the test, compared with no path
             crate::git::HistoryReason::Incomplete(format!(
                 "object not found in {}/.git",
                 dir.display()
             )),
+            // path-compare: ok, builds an error message for the test, compared with no path
             crate::git::HistoryReason::Other(format!(
                 "could not open '{}/.git/HEAD'",
                 dir.display()

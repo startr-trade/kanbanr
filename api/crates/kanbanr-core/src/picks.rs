@@ -427,6 +427,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let store = Store::new(dir.clone());
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         store
             .init_project("demo", ProjectConfig::default_for("demo"))
@@ -435,6 +436,7 @@ mod tests {
             .add_milestone("demo", "M", "", vec![], Some("M".into()))
             .unwrap();
         let repo = scratch_repo(&format!("picks-{tag}"));
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(repo.starts_with(std::env::temp_dir()));
         (store, dir, repo)
     }

@@ -612,6 +612,7 @@ mod tests {
             background: Arc::new(OnceLock::new()),
             katalogr: kanbanr_core::katalogr::Settings::from_env(),
         };
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(st.store.data_dir().starts_with(std::env::temp_dir()));
         st.store
             .init_project("demo", kanbanr_core::ProjectConfig::default_for("demo"))

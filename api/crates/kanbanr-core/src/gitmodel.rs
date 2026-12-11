@@ -1732,6 +1732,7 @@ mod tests {
     #[test]
     fn integrating_an_item_records_its_merge_commit_on_the_transition() {
         let (store, dir, repo, code) = gated_integrating("ftr004-merge");
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         let moved = move_item(
             &store,
@@ -1818,6 +1819,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let store = Store::new(dir.clone());
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         store
             .init_project("demo", ProjectConfig::default_for("demo"))

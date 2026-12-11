@@ -4584,6 +4584,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let store = crate::Store::new(dir.clone());
         // L-41: the board is this test's own, under the system temp folder.
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         store
             .init_project("demo", crate::ProjectConfig::default_for("demo"))
@@ -5816,6 +5817,7 @@ mod tests {
         let store = crate::Store::new(dir.clone());
         let config = crate::config::preset("togaf").unwrap().into_config("demo");
         store.init_project("demo", config).unwrap();
+        // path-compare: ok, the L-41 guard: the scratch folder is built from the same unresolved temp_dir()
         assert!(store.data_dir().starts_with(std::env::temp_dir()));
         store
             .add_milestone("demo", "M", "", vec![], Some("M".into()))
