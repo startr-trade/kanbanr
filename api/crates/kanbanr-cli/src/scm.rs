@@ -144,6 +144,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         git(&dir, &["init", "--initial-branch=main"]).unwrap();
+        // The repository's own hooks folder, set in its own configuration: a global
+        // core.hooksPath (a developer's or a runner's) would otherwise send the test's hooks
+        // to that machine-wide folder, and overwrite what is there.
+        let own = dir.join(".git").join("hooks");
+        git(&dir, &["config", "core.hooksPath", &own.to_string_lossy()]).unwrap();
         dir
     }
 

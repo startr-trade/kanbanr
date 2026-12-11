@@ -126,6 +126,11 @@ mod tests {
     fn scratch_repo(name: &str) -> PathBuf {
         let dir = scratch(name);
         git(&dir, &["init", "--initial-branch=main"]).unwrap();
+        // The repository's own hooks folder, set in its own configuration: a global
+        // core.hooksPath (a developer's or a runner's) would otherwise send the test's hooks
+        // to that machine-wide folder, and overwrite what is there.
+        let own = dir.join(".git").join("hooks");
+        git(&dir, &["config", "core.hooksPath", &own.to_string_lossy()]).unwrap();
         dir
     }
 

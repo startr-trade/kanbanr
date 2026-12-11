@@ -45,3 +45,8 @@
   what: Windows refuses to replace or remove a file another handle holds open
   seen: [{release: v0.8.0, item: DEF-129}]
   check: {kind: windows-run, ref: "a real Windows system before the release branch is pushed"}
+
+- id: global-git-config
+  what: a test reads the developer's or the runner's global git configuration
+  seen: [{release: v0.9.0, item: FTR-124}]
+  check: {kind: checklist, ref: "A test gives git its own configuration: an empty global and system configuration for each git it runs, or the setting in the repository it opens; never a change to the whole test process's environment."}

@@ -162,6 +162,7 @@ test keeps the two in step.
 | `watch-events-before-start` | a file watcher reports, after it starts, events its test's own setup produced | the pull request's macOS leg; checklist: A watcher test drains what its setup produced before it acts. |
 | `windows-folder-events` | Windows reports a folder as modified when a file in it changes | a run on a real Windows system before the release branch is pushed |
 | `windows-lock-holder` | Windows refuses to replace or remove a file another handle holds open | a run on a real Windows system before the release branch is pushed |
+| `global-git-config` | a test reads the developer's or the runner's global git configuration (`core.hooksPath`, say) | checklist: A test gives git its own configuration: an empty global and system configuration for each git it runs, or the setting in the repository it opens; never a change to the whole test process's environment. |
 
 ## Coding conventions
 
