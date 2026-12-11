@@ -1005,6 +1005,31 @@ fn log_by_job(text: &str) -> BTreeMap<String, String> {
     out
 }
 
+/// The release window: from the first entry into the config's intent stage to the tag, or to
+/// `now` for a release not yet tagged. `None` when the release never entered that stage.
+pub fn window(
+    cfg: &MeasuresConfig,
+    release: &crate::releases::Release,
+    now: &str,
+) -> Option<Window> {
+    let intent = release
+        .stages
+        .iter()
+        .filter(|s| s.stage == cfg.intent_stage)
+        .filter_map(|s| parse_at(&s.at))
+        .min()?;
+    let tagged = parse_at(&release.tagged_at);
+    let end = tagged
+        .or_else(|| parse_at(now))
+        .unwrap_or(intent)
+        .max(intent);
+    Some(Window {
+        intent_at: fmt_at(intent),
+        end_at: fmt_at(end),
+        tagged: tagged.is_some(),
+    })
+}
+
 /// An outcome whose inputs are missing is absent: say which, and answer `true`.
 fn absent(notes: &mut Vec<String>, outcome: &str, inputs: &[(&str, bool)]) -> bool {
     let missing: Vec<&str> = inputs
@@ -1043,13 +1068,7 @@ pub fn derive(
     let mut notes: Vec<String> = Vec::new();
 
     // The window.
-    let Some(intent) = release
-        .stages
-        .iter()
-        .filter(|s| s.stage == cfg.intent_stage)
-        .filter_map(|s| parse_at(&s.at))
-        .min()
-    else {
+    let Some(w) = window(cfg, release, now) else {
         notes.push(format!(
             "{} has not entered the {} stage, so there is no window to measure",
             release.version, cfg.intent_stage
@@ -1057,16 +1076,11 @@ pub fn derive(
         run.notes = notes;
         return run;
     };
-    let tagged = parse_at(&release.tagged_at);
-    let end = tagged
-        .or_else(|| parse_at(now))
-        .unwrap_or(intent)
-        .max(intent);
-    run.window = Window {
-        intent_at: fmt_at(intent),
-        end_at: fmt_at(end),
-        tagged: tagged.is_some(),
+    let (Some(intent), Some(end)) = (parse_at(&w.intent_at), parse_at(&w.end_at)) else {
+        run.notes = notes;
+        return run;
     };
+    run.window = w;
     let inside = |t: i64| intent <= t && t <= end;
 
     let has_hosted = raw.has_kind("hosted_run");

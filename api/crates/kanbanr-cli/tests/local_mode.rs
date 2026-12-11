@@ -21495,3 +21495,143 @@ fn help_names_the_claude_code_adapter_and_no_vendor_elsewhere() {
     }
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// FTR-127 R-2: `kanbanr release measures V --from <dir>` keeps one result on the board, in one
+/// commit, holding digests and numbers and never the folder's path; `--dry-run` writes nothing.
+#[test]
+fn release_measures_writes_one_result_and_dry_run_writes_nothing() {
+    let base = std::env::temp_dir().join(format!("kanbanr-measures-cli-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (data, home, raw) = (base.join("data"), base.join("home"), base.join("raw"));
+    for d in [&data, &home, &raw] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    // The board is this test's own, outside any repository (L-41).
+    assert!(data.starts_with(std::env::temp_dir()));
+    let run = |args: &[&str]| -> Output {
+        Command::new(cli())
+            .args(args)
+            .current_dir(&base)
+            .env("HOME", &home)
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .env("KANBANR_DATA_DIR", &data)
+            .env("KANBANR_PROJECT", "demo")
+            .env_remove("KANBANR_SERVER_URL")
+            .env_remove("KANBANR_LOCAL")
+            .env_remove("KANBANR_MEASURES_DIR")
+            .env_remove("CLAUDECODE")
+            .output()
+            .expect("run kanbanr CLI")
+    };
+    let ok = |args: &[&str]| -> Output {
+        let o = run(args);
+        assert!(
+            o.status.success(),
+            "cmd {args:?} failed: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        o
+    };
+    ok(&["identity", "--name", "Tester", "--email", "t@example.com"]);
+    ok(&["project", "init", "demo", "--description", "measures"]);
+    let project = data.join("projects").join("demo");
+    assert!(project.is_dir(), "{}", project.display());
+    std::fs::write(
+        project.join("releases.yaml"),
+        "- version: v0.9.0\n  stage: candidate\n  stages:\n  - {stage: candidate, by: T, at: \"2026-12-01T09:00:00Z\"}\n  tagged_at: \"2026-12-01T14:00:00Z\"\n",
+    )
+    .unwrap();
+    let git = |args: &[&str]| {
+        let o = Command::new("git")
+            .args(["-c", "user.name=T", "-c", "user.email=t@x"])
+            .args(args)
+            .current_dir(&data)
+            .output()
+            .expect("run git");
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8_lossy(&o.stdout).to_string()
+    };
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "fixture: a release"]);
+
+    // No config yet: the command says how to write one.
+    let none = run(&["release", "measures", "v0.9.0"]);
+    assert!(!none.status.success());
+    assert!(String::from_utf8_lossy(&none.stderr).contains("config measures --from-file"));
+    let bad = base.join("bad.yaml");
+    std::fs::write(&bad, "schema: 1\npipeline: CI\nintent_stage: candidate\nos_classes:\n  - {match: \"win(\", class: windows}\n").unwrap();
+    let refused = run(&["config", "measures", "--from-file", bad.to_str().unwrap()]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("os_classes[0].match"));
+    let cfg = base.join("measures.yaml");
+    std::fs::write(
+        &cfg,
+        "schema: 1\npipeline: CI\nintent_stage: candidate\nos_classes:\n  - {match: \"windows\", class: windows}\n  - {match: \"\", class: linux}\nbuilds: []\nshipped_job: \"binary \\\\((.+)\\\\)\"\ntested_job: \"release-legs \\\\((.+)\\\\)\"\ntargets:\n  v0.9.0: {o2: 1, o4: 0}\n",
+    )
+    .unwrap();
+    ok(&["config", "measures", "--from-file", cfg.to_str().unwrap()]);
+    let shown = ok(&["config", "measures"]);
+    assert!(String::from_utf8_lossy(&shown.stdout).contains("pipeline: CI"));
+
+    let hosted = raw.join("hosted").join("jobs");
+    std::fs::create_dir_all(&hosted).unwrap();
+    std::fs::write(
+        hosted.join("77.json"),
+        r#"{"databaseId": 77, "workflowName": "CI", "event": "push", "headBranch": "main",
+            "headSha": "0000000000000000000000000000000000000077", "conclusion": "success",
+            "url": "https://example.invalid/runs/77",
+            "createdAt": "2026-12-01T10:00:00Z", "updatedAt": "2026-12-01T10:20:00Z",
+            "jobs": [{"name": "test (ubuntu-24.04)", "conclusion": "success",
+              "startedAt": "2026-12-01T10:01:00Z", "completedAt": "2026-12-01T10:11:00Z",
+              "steps": []}]}"#,
+    )
+    .unwrap();
+    let kept = project.join("measures").join("v0.9.0");
+    let files = || -> Vec<PathBuf> {
+        std::fs::read_dir(&kept)
+            .map(|d| d.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default()
+    };
+    let head = || git(&["rev-parse", "HEAD"]);
+    let before = head();
+
+    let dry = ok(&[
+        "release",
+        "measures",
+        "v0.9.0",
+        "--from",
+        raw.to_str().unwrap(),
+        "--dry-run",
+    ]);
+    let said = String::from_utf8_lossy(&dry.stdout).to_string();
+    assert!(said.contains("nothing was written"), "{said}");
+    assert!(said.contains("Red runs on main"), "{said}");
+    assert!(files().is_empty());
+    assert_eq!(head(), before);
+
+    let wrote = ok(&[
+        "release",
+        "measures",
+        "v0.9.0",
+        "--from",
+        raw.to_str().unwrap(),
+    ]);
+    let said = String::from_utf8_lossy(&wrote.stdout).to_string();
+    assert!(said.contains("from 1 raw records"), "{said}");
+    let kept_files = files();
+    assert_eq!(kept_files.len(), 1, "{kept_files:?}");
+    let text = std::fs::read_to_string(&kept_files[0]).unwrap();
+    assert!(text.contains("kind: hosted_run"), "{text}");
+    assert!(!text.contains(raw.to_str().unwrap()), "{text}");
+    assert!(!text.contains("example.invalid"), "{text}");
+    assert!(git(&["log", "-1", "--format=%s"]).contains("measures: v0.9.0 derived from 1 records"));
+    assert_eq!(git(&["status", "--porcelain"]).trim(), "");
+
+    // With no folder, the newest kept result is shown, and nothing is written.
+    let after = head();
+    let shown = ok(&["release", "measures", "v0.9.0"]);
+    assert!(String::from_utf8_lossy(&shown.stdout).contains("Red runs on main"));
+    assert_eq!(head(), after);
+    assert_eq!(files().len(), 1);
+    let _ = std::fs::remove_dir_all(&base);
+}
