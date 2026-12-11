@@ -735,7 +735,8 @@ class HostedConditions(unittest.TestCase):
 
     def fake_run(self, cmd, **kwargs):
         if cmd[:1] == ["git"]:
-            self.order.append("clean")
+            if "clean" in cmd:
+                self.order.append("clean")
             return subprocess.CompletedProcess(cmd, 0, "")
         self.order.append("leg")
         self.calls.append((cmd, kwargs["env"]))
