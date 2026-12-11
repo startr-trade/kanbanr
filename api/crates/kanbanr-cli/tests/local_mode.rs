@@ -2607,6 +2607,7 @@ fn cli_the_first_commit_of_a_new_repo_is_allowed() {
 /// has a commit, with the git model on: the guard, pre-commit and commit-msg all take setup's one
 /// `[no-ref]` commit of the marker, CLAUDE.md and .gitignore on the default branch; anything else
 /// staged is refused with the hint; once the marker is in HEAD, main is refused as before.
+// time-budget: no, the time is printed, not asserted
 #[test]
 fn setup_commits_its_marker_in_a_repository_with_history() {
     let base = std::env::temp_dir().join(format!("kanbanr-setup-e2e-{}", std::process::id()));
@@ -2770,6 +2771,7 @@ fn setup_commits_its_marker_in_a_repository_with_history() {
 /// guard, pre-commit and commit-msg take one `[no-ref]` commit of CLAUDE.md alone, which leaves
 /// the checkout clean for Promote to main; another path staged, or a change outside the markers,
 /// is refused as before.
+// time-budget: no, the time is printed, not asserted
 #[test]
 fn the_charter_agreed_after_setup_commits_its_block_on_main() {
     let base = std::env::temp_dir().join(format!("kanbanr-block-e2e-{}", std::process::id()));
@@ -11105,6 +11107,7 @@ fn feature_recode_prints_the_plan_and_writes_nothing() {
 /// FTR-056 R-7: `feature recode --apply --rev` on a 150-item board renames every mismatched item
 /// in one board commit, with a trailer per new code; a stale rev is refused. The wall time is
 /// printed for the docs; the assertion is loose.
+// time-budget: a recode of 150 items
 #[test]
 fn feature_recode_apply_makes_one_board_commit() {
     let fx = JsonFixture::new("ftr056-apply");
@@ -15335,6 +15338,7 @@ fn recover_scratch(tag: &str) -> (std::path::PathBuf, std::path::PathBuf) {
 /// progress and no planned one, points at `kanbanr board` and `kanbanr ready`, and costs no more
 /// than a few whole-board reads (DEF-129: not a fixed time, which a slow runner breaks);
 /// `--budget 3000` stays within 3000.
+// time-budget: the session summary against the board read
 #[test]
 fn the_session_summary_of_a_400_item_board_stays_under_budget() {
     let (base, work) = recover_scratch("def093-400");
@@ -21289,6 +21293,7 @@ fn a_write_killed_at_each_step_is_committed_once_or_not_at_all() {
 /// R-2: a commit that cannot be made (git's index held past `KANBANR_COMMIT_WAIT_MS`) exits 1,
 /// says nothing was changed, and leaves the board as it was; once git lets go, the same write
 /// goes through. DEF-102.
+// time-budget: no, a lower bound: load only lengthens the wait
 #[test]
 fn a_write_that_cannot_commit_exits_non_zero_and_changes_nothing() {
     let b = WriteBoard::new("nocommit", 1);
@@ -21335,6 +21340,7 @@ fn a_write_that_cannot_commit_exits_non_zero_and_changes_nothing() {
 /// success is in exactly one commit that names it; every one that does not says nothing was
 /// changed and has no commit; the board ends clean. Prints p50, p99 and the longest write (which
 /// includes its wait for the board lock). DEF-102.
+// time-budget: no, each write's time is kept with its result, not asserted
 #[test]
 fn concurrent_writers_and_readers_commit_every_write_exactly_once() {
     use std::sync::atomic::{AtomicBool, Ordering};

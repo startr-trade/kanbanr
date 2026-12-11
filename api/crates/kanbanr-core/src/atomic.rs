@@ -326,6 +326,7 @@ mod tests {
     }
 
     /// Prints the cost of the sync (DEF-025 T1): `-- --ignored --nocapture`.
+    // time-budget: no, the time is printed, not asserted
     #[test]
     #[ignore]
     fn fsync_cost_is_recorded() {

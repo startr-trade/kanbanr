@@ -660,6 +660,7 @@ mod tests {
 
     /// R-6: the four kinds; changes name the row, pinned and now hashes; a row switched on since
     /// reads as a change with an empty pin; two reads byte-equal; 20 rows under 100 ms (debug).
+    // time-budget: deriving the system baseline's state
     #[test]
     fn state_is_derived_and_names_the_changed_rows() {
         let (store, dir) = temp_store();

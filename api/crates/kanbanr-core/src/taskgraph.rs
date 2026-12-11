@@ -1450,6 +1450,7 @@ mod tests {
     /// FTR-060 R-8: graph, ready and four lanes over 3,000 tasks within 100 ms (median of 5) in a
     /// release build; a debug build is held to 400 ms, so a busy runner does not flake it. The
     /// time is printed either way.
+    // time-budget: ready and lanes over 3,000 tasks
     #[test]
     fn ready_and_lanes_stay_within_budget_on_3000_tasks() {
         let b = Board::new("budget");

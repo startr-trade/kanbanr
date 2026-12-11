@@ -3218,6 +3218,7 @@ mod perf {
 
     /// DEF-050: one flagged doc with 30 committed versions reads in under 100 ms (the Design's
     /// budget). Run: `cargo test -p kanbanr-core --release docdrift::perf -- --ignored --nocapture`.
+    // time-budget: drift over thirty versions of one text
     #[test]
     #[ignore]
     fn one_flagged_text_with_thirty_versions() {
@@ -3275,6 +3276,7 @@ mod perf {
 
     /// FTR-013 R-10: one item on a history of 2,500 commits with 40 linked texts, under 2 seconds.
     /// Run in release: `cargo test -p kanbanr-core --release docdrift::perf -- --ignored`.
+    // time-budget: drift of one item on a long history
     #[test]
     #[ignore]
     fn one_item_on_a_long_history() {

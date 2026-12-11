@@ -564,6 +564,7 @@ mod tests {
     }
 
     /// FTR-016 R-11: an absent katalogr is reported within the connect budget.
+    // time-budget: detecting an absent catalog service
     #[test]
     fn an_absent_katalogr_is_detected_within_the_connect_budget() {
         let c = client(&fake::closed_port_url());

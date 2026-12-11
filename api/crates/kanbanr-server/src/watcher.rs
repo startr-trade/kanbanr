@@ -379,6 +379,7 @@ mod tests {
     /// DEF-081 R-7: three atomic writes in one burst send one `Slices` holding the union of their
     /// tags, and the project's generation was bumped before it arrived. An atomic write syncs to
     /// disk, so three take about 50 ms; the burst only has to land inside the coalescing window.
+    // time-budget: three writes land inside one coalescing window
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_burst_of_changes_sends_one_slices_event() {
         let base = std::env::temp_dir().join(format!("kanbanr-watch-burst-{}", std::process::id()));

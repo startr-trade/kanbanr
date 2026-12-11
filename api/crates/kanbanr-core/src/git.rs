@@ -3303,6 +3303,7 @@ mod tests {
     }
 
     /// DEF-102 R-1: git holds `index.lock` for a moment; the commit waits it out and lands once.
+    // time-budget: no, a lower bound: load only lengthens the wait
     #[test]
     fn commit_write_waits_out_a_held_index_lock() {
         let dir = board("waits");
@@ -3366,6 +3367,7 @@ mod tests {
 
     /// DEF-102 R-2: with the lock held throughout, the commit gives up after its wait and the
     /// error names the lock file.
+    // time-budget: no, a lower bound: load only lengthens the wait
     #[test]
     fn commit_write_gives_up_after_its_wait_and_names_the_lock() {
         let dir = board("gives-up");

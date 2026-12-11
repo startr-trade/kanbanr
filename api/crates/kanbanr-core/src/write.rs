@@ -2397,6 +2397,7 @@ mod tests {
 
     /// DEF-102 R-4: the board lock is waited for at most its bound, and the refusal names the write
     /// that holds it; once the lock is free a waiting write goes ahead.
+    // time-budget: a write's wait for the lock stays near its bound
     #[test]
     fn a_write_waits_for_the_lock_at_most_its_bound_and_names_the_holder() {
         use fs2::FileExt;

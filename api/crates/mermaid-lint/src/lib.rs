@@ -1116,6 +1116,7 @@ mod tests {
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
+    // time-budget: linting 1,000 blocks
     #[test]
     fn lint_is_linear() {
         // 1,000 blocks of about 2 KiB each: 2 MiB of markdown, every block a busy flowchart or a

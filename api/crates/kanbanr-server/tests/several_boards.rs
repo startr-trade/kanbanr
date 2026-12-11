@@ -98,6 +98,7 @@ fn two_boards(scratch: &Scratch) -> (PathBuf, PathBuf) {
 
 /// R-1: `/api/projects` lists board a's project, then board b's, each naming its board; and the
 /// board list answers within its (loose) budget.
+// time-budget: the board list through the daemon
 #[test]
 fn one_server_lists_both_boards_projects() {
     let scratch = Scratch::new("boards-union");

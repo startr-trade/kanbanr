@@ -29,6 +29,7 @@
   what: a test asserts a fixed time that a slower runner exceeds
   seen: [{release: v0.8.0, item: DEF-129}]
   check: {kind: checklist, ref: "A test measures against the same machine's baseline, never a fixed time."}
+  also: [{kind: lint, ref: scripts/tests/test_pipeline_practices.py}]
 
 - id: watch-events-before-start
   what: a file watcher reports, after it starts, events its test's own setup produced

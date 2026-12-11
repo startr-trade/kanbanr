@@ -2866,6 +2866,7 @@ mod perf {
 
     const BUDGET: std::time::Duration = std::time::Duration::from_millis(150);
 
+    // time-budget: the baseline view on a board of 200 items
     #[test]
     #[ignore = "a timing budget: run with --ignored, as review::perf is"]
     fn view_on_a_board_with_many_items() {

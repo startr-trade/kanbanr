@@ -1431,6 +1431,7 @@ mod tests {
     /// average is above 4, so a busy machine does not fail it for being busy). A release-build
     /// figure: a debug build (224 ms measured) prints the number and asserts nothing; run it with
     /// `cargo test --release -p kanbanr-core --lib position::tests::read_position_10k -- --nocapture`.
+    // time-budget: the position read over 10,000 files
     #[test]
     fn read_position_10k_files_within_budget() {
         let d = repo("tenk");
@@ -1502,6 +1503,7 @@ mod tests {
     /// LF and checked out again under `core.autocrlf=true`, so every file holds CRLF and converts.
     /// A release-build figure: `cargo test --release -p kanbanr-core --lib
     /// position::tests::read_position_10k -- --nocapture`.
+    // time-budget: the position read over 10,000 CRLF files
     #[test]
     fn read_position_10k_crlf_files_within_budget() {
         let d = repo("tenk-crlf");
@@ -1573,6 +1575,7 @@ mod tests {
     }
 
     /// R-10: a view ID is computed within 100 microseconds (median of 1,000 computations).
+    // time-budget: computing a view ID
     #[test]
     fn view_id_under_100_microseconds() {
         let ps = [
