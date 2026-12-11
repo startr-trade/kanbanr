@@ -569,6 +569,9 @@ def run_workflow_steps() -> None:
                         print(f"    kept: {kept}", flush=True)
                     except OSError as err:
                         print(f"    not kept: {err}", flush=True)
+            if (wf_name, job_id) == HOSTED_AFTER:
+                # Before the next job's clean: web/dist and the test binaries are still the Test step's.
+                hosted_conditions_leg(head)
             for name in plan:
                 if not any(s.get("name") == name for s in job.get("steps", [])):
                     say(f"{wf_name} {job_id}: {name}", False,
@@ -1001,6 +1004,7 @@ def unittest_by_name(file: str) -> list[str]:
 
 
 HOSTED = "hosted conditions: the Rust tests"
+HOSTED_AFTER = ("ci.yml", "rust")  # the job whose Test step the leg repeats
 
 
 def hosted_conditions_leg(head: str) -> None:
@@ -1065,7 +1069,6 @@ def main(argv: list[str] | None = None) -> int:
     fresh_tree()
     lint_workflows()
     run_workflow_steps()
-    hosted_conditions_leg(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip())
     uses_equivalents()
     if board_before is None:
         not_verified.append("the real board stayed untouched: no board found for this checkout")

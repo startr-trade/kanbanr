@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -733,6 +734,9 @@ class HostedConditions(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def fake_run(self, cmd, **kwargs):
+        if cmd[:1] == ["git"]:
+            self.order.append("clean")
+            return subprocess.CompletedProcess(cmd, 0, "")
         self.order.append("leg")
         self.calls.append((cmd, kwargs["env"]))
         return subprocess.CompletedProcess(cmd, self.status, "test result: a test failed\n")
@@ -744,17 +748,39 @@ class HostedConditions(unittest.TestCase):
             ci_local.hosted_conditions_leg(self.HEAD)
 
     def test_make_ci_runs_the_leg_after_the_tests_and_fails_with_it(self) -> None:
+        """The leg follows the rust job's last step, before the next job's clean removes web/dist
+        and the built test binaries."""
         self.status = 1
+        tree = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tree, True)
+        (tree / ".github/workflows").mkdir(parents=True)
+        (tree / ".github/workflows/ci.yml").write_text(
+            "env: {CARGO_INCREMENTAL: '0'}\n"
+            "jobs:\n"
+            "  rust:\n    steps:\n      - {name: Build the monitor, run: npm run build}\n"
+            "      - {name: Test, run: ../scripts/test.sh}\n"
+            "  web:\n    steps:\n      - {name: Build, run: npm run build}\n"
+        )
+        plan = {"ci.yml": {"rust": {"Build the monitor": ci_local.LOCAL, "Test": ci_local.LOCAL},
+                           "web": {"Build": ci_local.LOCAL}}}
+
+        def step(cmd, *args, **kwargs):
+            if cmd[:1] == ["bash"]:
+                self.order.append(cmd[-1])
+            return True, ""
+
         quiet = mock.Mock(return_value=None)
         with mock.patch.multiple(ci_local, heavy_notice=quiet, fresh_tree=quiet, lint_workflows=quiet,
                                  uses_equivalents=quiet, board_state=quiet, record_gate=quiet,
-                                 run_workflow_steps=lambda: self.order.append("tests")), \
+                                 record_kept_run=quiet, TREE=tree, PLAN=plan, workspace_version=lambda: "0.0.0",
+                                 sh=mock.Mock(side_effect=step)), \
                 mock.patch.object(ci_local.subprocess, "check_output", return_value=self.HEAD + "\n"), \
                 mock.patch.object(ci_local.subprocess, "run", self.fake_run), \
                 mock.patch.object(ci_local.sys, "platform", "linux"), \
                 contextlib.redirect_stdout(io.StringIO()):
             status = ci_local.main([])
-        self.assertEqual(self.order, ["tests", "leg"])
+        self.assertEqual(self.order, ["clean", "npm run build", "../scripts/test.sh", "leg",
+                                      "clean", "npm run build"])
         self.assertEqual(status, 1)
         self.assertIn((ci_local.HOSTED, False), [(n, ok) for n, ok, _ in ci_local.results])
         cmd, env = self.calls[0]
