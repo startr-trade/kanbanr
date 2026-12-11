@@ -414,7 +414,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.99.0"
       # ears-classifier has one dependency and no C in its tree, so none of the vendored-libgit2
       # build toolchain the other crates need applies here.
 

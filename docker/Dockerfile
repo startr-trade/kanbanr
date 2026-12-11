@@ -24,10 +24,10 @@ RUN npm run build      # -> /web/dist
 # Pin the base to the SAME Debian suite as the runtime stage below (trixie, the current stable —
 # FEAT-161). A builder on a newer suite than the runtime links a newer glibc than the runtime has,
 # and fails at startup with "libc.so.6: version `GLIBC_2.xx' not found"; pinning both to one suite
-# rules that out, and the bare `rust:1.98-slim` tag would float to whatever Debian is newest.
+# rules that out, and the bare `rust:1.99-slim` tag would float to whatever Debian is newest.
 # (The release ARCHIVES are a different build — Ubuntu 22.04 runners — so they still run on
 # bookworm and newer; this pin only decides the image.)
-FROM rust:1.98.1-slim-trixie AS chef
+FROM rust:1.99.0-slim-trixie AS chef
 RUN cargo install cargo-chef --locked
 WORKDIR /api
 
