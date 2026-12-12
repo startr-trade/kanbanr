@@ -11,6 +11,8 @@
 
 use std::process::Command;
 
+include!("build_stamp_rules.rs");
+
 fn main() {
     // Re-run when HEAD moves, in a plain clone and in a linked worktree (DEF-058).
     for p in head_paths() {
@@ -27,7 +29,14 @@ fn main() {
         .unwrap_or_else(|| "unknown".to_string());
 
     // A build from a modified tree is not the commit it names, and saying so is the whole point.
-    let dirty = git(&["status", "--porcelain"]).is_some_and(|s| !s.trim().is_empty());
+    // Build output alone does not make it one (DEF-138): the rule is in build_stamp_rules.rs.
+    println!("cargo:rerun-if-changed=build_stamp_rules.rs");
+    let root = git(&["rev-parse", "--show-toplevel"]);
+    let dirty = match (git(&["status", "--porcelain"]), root) {
+        (Some(s), Some(r)) => is_dirty(&s, std::path::Path::new(&r)),
+        (Some(_), None) => true,
+        (None, _) => false,
+    };
     let sha = if dirty && sha != "unknown" {
         format!("{sha}-dirty")
     } else {
