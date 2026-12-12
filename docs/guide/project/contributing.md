@@ -57,7 +57,10 @@ the runner; `scripts/test.sh --ignored …` runs the ignored suite either way. E
 writes a JUnit report with every test's time to `api/target/nextest/default/junit.xml`
 (`api/.config/nextest.toml`); `python3 scripts/check_junit.py <report>` checks it and names the
 slowest test. A test still running after 60 s is printed as `SLOW` (the `slow-timeout`), so a slow
-test shows on every run. `make ci` keeps the Test step's full output and report per run under
+test shows on every run. `make ci` runs the tests once, in the release profile, from a nextest
+archive its build stage wrote (`KANBANR_TEST_ARCHIVE`, `scripts/test.sh` builds nothing then);
+the dev-profile tests run in the hosted run of every change. It keeps the release Test step's full
+output, its report and the build stage's `build.log` per run under
 `~/.cache/kanbanr-ci/runs/<time>-<sha>/` and never prunes them; CI uploads each system's report as
 the `junit-<os>` artifact.
 
@@ -72,9 +75,23 @@ and lets through; that includes the test results a sub-agent's capture hook reco
 its worktree, which carry the agent's scope trailer. The fence covers `cargo run` in `api/` too: run `target/debug/kanbanr` against a real
 board instead.
 
-`make ci` builds the release image with `--pull` and a build argument that changes on every run, so
-the image's package layer is never taken from Docker's cache and a fixable finding is never hidden by
-an old one. It also refuses a tracked `*.orig` or `*.rej` file, which a merge tool leaves behind.
+**`make ci` compiles once.** Its build stage (`scripts/pipeline/builder.sh gate`) runs in the
+pinned builder image `docker/builder.Dockerfile` names, after the monitor is built: one
+`cargo nextest archive` in the release profile compiles the test executables and, with them, the
+CLI binary that ships. The binary is staged in `api/staged/` with its sha256; the doctests, the
+OpenAPI check and the build-stamp test run there too. The builder's target and registry live under
+`~/.cache/kanbanr-ci/builder`, bounded at 40 GiB and 10 GiB (`KANBANR_BUILDER_TARGET_MAX_GB`,
+`KANBANR_BUILDER_CARGO_MAX_GB`). After that stage any step that starts a compile of a workspace
+package fails, naming the step and the package. Clippy and the MSRV check run before it, in check
+mode.
+
+The image is not compiled either: `docker/Dockerfile` copies the staged binary in, and `make ci`
+then checks that the binary inside the image has the staged binary's sha256. It builds the image
+with `--pull` and a build argument that changes on every run, so the image's package layer is never
+taken from Docker's cache and a fixable finding is never hidden by an old one. Outside the gate,
+`make docker-build` (`scripts/pipeline/build-image.sh`) builds and stages the CLI in the builder
+image first, then the image. `make ci` also refuses a tracked `*.orig` or `*.rej` file, which a
+merge tool leaves behind.
 
 **`make ci` takes the machine's build lock and a memory cap.** Its heavy steps (cargo, the
 monitor build, the image build) run under `flock ~/.cache/heavy-build.lock`, so another heavy
@@ -314,8 +331,8 @@ landed is not the tree the release pull request verified (a squash or a rebase o
 moved). The tag then publishes that run's files, compiling nothing
 ([hosting](../using/hosting.md#how-a-release-is-built-and-verified)).
 
-`make ci` runs the Linux x64 release leg as CI writes it, so locally the tests run against the
-staged release binary as well as the dev build. `scripts/test.sh` takes
+`make ci` runs the Linux x64 release leg as CI writes it, with the build and staging done by its
+build stage, so locally the tests run against the staged release binary. `scripts/test.sh` takes
 `KANBANR_TEST_PROFILE=release` and `KANBANR_TEST_TARGET=<triple>`, and the tests that run the
 program run the one `KANBANR_TEST_BIN` names (an absolute path) when it is set.
 
