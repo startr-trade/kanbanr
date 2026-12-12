@@ -19,8 +19,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// One repository's position (CD-2). Serialises as `{"repo","commit","dirty"}`, absent parts null.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
 pub struct PositionRef {
     pub repo: String,
     /// 40 lower-case hex, or None for a directory with no commit.
@@ -489,8 +490,7 @@ pub fn tree_at(root: &Path, state: &WorkingState, prefix: &str) -> Result<Vec<(S
 }
 
 /// What `kanbanr position --json` prints and `GET /projects/{p}/position` returns (FTR-003).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PositionAnswer {
     pub schema: u32,
     pub live: PositionRef,
@@ -502,8 +502,7 @@ pub struct PositionAnswer {
 
 /// One uncommitted path: its repository-form blob id (what `git add` would store), absent for a
 /// deleted path.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ChangedPath {
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -23,8 +23,9 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// What a rule's subjects are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Every {
     /// Items in a stage range, optionally of some kinds.
@@ -47,8 +48,7 @@ impl Every {
 }
 
 /// One coverage rule, as a project's config holds it under `coverage:`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default, schemars::JsonSchema)]
 pub struct CoverageRule {
     /// `^[a-z0-9][a-z0-9-]*$`, unique in the project; what `{docs_cover: [id]}` names.
     pub id: String,
@@ -84,7 +84,7 @@ pub struct CoverageRule {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 

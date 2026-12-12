@@ -1,7 +1,7 @@
 //! Write the read API's OpenAPI description to `docs/guide/reference/openapi.json`, and its route
 //! table into `docs/guide/reference/http-api.md` (FEAT-177).
 //!
-//! `cargo run -p kanbanr-core --features schema --example openapi` — or with `--check`, change
+//! `cargo run -p kanbanr-core --example openapi` — or with `--check`, change
 //! nothing and fail when a committed copy differs from what the code describes.
 
 use std::path::PathBuf;
@@ -46,7 +46,7 @@ fn main() -> ExitCode {
         }
     }
     if stale {
-        eprintln!("run `cargo run -p kanbanr-core --features schema --example openapi`");
+        eprintln!("run `cargo run -p kanbanr-core --example openapi`");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS

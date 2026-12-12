@@ -407,8 +407,8 @@ summary` is refused.
 The document is generated, never edited by hand:
 
 ```sh
-cargo run -p kanbanr-core --features schema --example openapi          # write it
-cargo run -p kanbanr-core --features schema --example openapi -- --check  # CI: fail if stale
+cargo run -p kanbanr-core --example openapi          # write it
+cargo run -p kanbanr-core --example openapi -- --check  # CI: fail if stale
 ```
 
 It is committed as `docs/guide/reference/openapi.json`, and the daemon serves those same bytes. A

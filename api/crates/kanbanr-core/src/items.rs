@@ -36,8 +36,7 @@ pub struct ItemFilter {
 }
 
 /// What an item's evidence shows, by [`crate::report::item_evidence`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Evidence {
     /// At least one red test.
@@ -73,8 +72,7 @@ impl Evidence {
 }
 
 /// One item in the list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ItemRow {
     pub code: String,
     pub title: String,

@@ -58,8 +58,7 @@ pub fn check_free(project: &Project, code: &str, except: Option<&str>) -> Result
 }
 
 /// One rename of a bulk recode: the item `from` becomes `to`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Recode {
     pub from: String,
     pub to: String,
@@ -68,8 +67,7 @@ pub struct Recode {
 }
 
 /// What a bulk recode would do, and the revision that names it: confirming applies exactly this.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct RecodePlan {
     pub renames: Vec<Recode>,
     pub rev: String,

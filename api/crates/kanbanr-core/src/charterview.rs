@@ -23,8 +23,7 @@ pub const WINS: usize = 5;
 pub const THEMES_KEPT: usize = 8;
 
 /// The Charter page's derived read.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct CharterProgress {
     pub project: String,
     /// The board commit this answer was read from; empty when the board is not a git repository.
@@ -56,8 +55,7 @@ pub struct CharterProgress {
 }
 
 /// One charter goal with the work and the lessons serving it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct GoalProgress {
     /// The Overview's own counts for the goal.
     #[serde(flatten)]
@@ -68,8 +66,7 @@ pub struct GoalProgress {
 }
 
 /// Whether a stop on the way travelled has shipped.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum StopState {
     Shipped,
@@ -77,8 +74,7 @@ pub enum StopState {
 }
 
 /// One release on the way travelled.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct RouteStop {
     pub version: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -97,24 +93,21 @@ pub struct RouteStop {
 }
 
 /// Items serving `goal` in `release`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct GoalMark {
     pub goal: String,
     pub release: String,
     pub items: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct GoalSeries {
     pub goal: String,
     pub points: Vec<SeriesPoint>,
 }
 
 /// A goal's proof as of one shipped release, read from the evidence recorded today.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct SeriesPoint {
     pub release: String,
     pub items: usize,
@@ -123,8 +116,7 @@ pub struct SeriesPoint {
 }
 
 /// The lessons, counted and grouped.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct LessonGrowth {
     /// Lessons in force, by the rule `kanbanr lessons` uses.
     pub in_force: usize,
@@ -140,8 +132,7 @@ pub struct LessonGrowth {
 }
 
 /// A group of lessons sharing a tag.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Theme {
     pub key: String,
     pub label: String,
@@ -150,8 +141,7 @@ pub struct Theme {
 }
 
 /// Lessons recorded in one release cycle.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Cycle {
     pub key: String,
     pub label: String,
@@ -160,8 +150,7 @@ pub struct Cycle {
 }
 
 /// One lesson with where it was learned and cited.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct LessonRow {
     pub id: String,
     pub lesson: String,
@@ -192,8 +181,7 @@ pub struct LessonRow {
 }
 
 /// A recently finished item that serves a goal.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Win {
     pub code: String,
     pub title: String,
@@ -204,8 +192,7 @@ pub struct Win {
 }
 
 /// A finished item that serves a goal, for "since you last looked".
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Finished {
     pub code: String,
     pub at: String,

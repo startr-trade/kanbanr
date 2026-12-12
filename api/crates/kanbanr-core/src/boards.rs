@@ -80,8 +80,7 @@ impl std::fmt::Display for BoardsError {
 impl std::error::Error for BoardsError {}
 
 /// One board as `GET /api/boards` lists it. Names no server path and no remote URL.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct BoardInfo {
     pub name: String,
     /// The projects served from this board, sorted; a project an earlier board holds is not here.

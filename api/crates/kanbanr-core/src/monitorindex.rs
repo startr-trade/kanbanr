@@ -12,8 +12,7 @@ use crate::store::Store;
 use serde::Serialize;
 
 /// `GET /projects/{p}/index`.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct CompactIndex {
     pub project: String,
     pub config: IndexConfig,
@@ -41,8 +40,7 @@ pub struct CompactIndex {
 pub const FLOW_WINDOW_DAYS: i64 = 28;
 
 /// One lane's moves by day (FTR-078).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct LaneFlow {
     pub status: String,
     /// Ascending by day; only days on which something moved.
@@ -50,8 +48,7 @@ pub struct LaneFlow {
 }
 
 /// The moves into and out of a lane on one day.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct FlowDay {
     /// `YYYY-MM-DD`.
     pub day: String,
@@ -133,8 +130,7 @@ pub fn lane_flow(features: &[FeatureItem], displayed: &[String], today: &str) ->
 }
 
 /// The part of the configuration the shell, links and cards read.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct IndexConfig {
     pub name: String,
     pub description: String,
@@ -151,8 +147,7 @@ pub struct IndexConfig {
 }
 
 /// Which planning the project uses.
-#[derive(Debug, Clone, Copy, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, Serialize, schemars::JsonSchema)]
 pub struct IndexCadence {
     pub sprints: bool,
     pub releases: bool,
@@ -160,8 +155,7 @@ pub struct IndexCadence {
 }
 
 /// One item as a card.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct IndexItem {
     pub code: String,
     /// Its earlier codes (FTR-056), for links and the redirect from an old address.
@@ -209,8 +203,7 @@ pub struct IndexItem {
     pub imported: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct IndexMilestone {
     pub code: String,
     pub name: String,
@@ -222,8 +215,7 @@ pub struct IndexMilestone {
 }
 
 /// A sprint, with its state as of today.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct IndexSprint {
     pub code: String,
     pub name: String,
@@ -232,8 +224,7 @@ pub struct IndexSprint {
     pub state: SprintState,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct IndexRelease {
     pub version: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -245,8 +236,7 @@ pub struct IndexRelease {
     pub target: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 /// An ADR as the link index needs it: its id and the doc it lives in. Its title and status are on
 /// the ADR's own page, and nothing reads them from the index (DEF-081 T7).
 pub struct IndexAdr {
@@ -254,8 +244,7 @@ pub struct IndexAdr {
     pub path: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 /// A charter goal as the link index needs it: its id. The statement is on the charter page.
 pub struct IndexGoal {
     pub id: String,

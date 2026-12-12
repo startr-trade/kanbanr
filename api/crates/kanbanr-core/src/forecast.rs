@@ -75,8 +75,7 @@ pub struct ForecastOptions {
 }
 
 /// How long the scope's remaining work takes with `lanes` agents and `slots` builds at once.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Forecast {
     pub lanes: usize,
     pub slots: usize,
@@ -87,24 +86,21 @@ pub struct Forecast {
 }
 
 /// From `at_h` hours on, `running` tasks run at once (with as many lanes as help).
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Step {
     pub at_h: f64,
     pub running: usize,
 }
 
 /// A task of the scope that cannot start now, and every reason why.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Blocked {
     pub id: String,
     pub waits: Vec<taskgraph::Wait>,
 }
 
 /// A task of the scope in progress.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Running {
     pub id: String,
     pub text: String,
@@ -118,8 +114,7 @@ pub struct Running {
 }
 
 /// A date a person set: a running sprint's last day, or a release's target.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct PersonDate {
     /// `SP-004 ends`, `v0.8.0 target`.
     pub what: String,
@@ -128,8 +123,7 @@ pub struct PersonDate {
 }
 
 /// A scope's work in agent-hours over its task graph, and how long it takes with more agents.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct FlowPlan {
     /// `sprint:SP-004`, `release:v0.8.0`, `milestone:MS-004` or `open`.
     pub scope: String,

@@ -8,7 +8,7 @@
 //!
 //! The response schemas are derived from the Rust types the routes serialize (feature `schema`),
 //! so a field cannot change without the description changing with it. [`document`] is
-//! deterministic: `cargo run -p kanbanr-core --features schema --example openapi` writes it to
+//! deterministic: `cargo run -p kanbanr-core --example openapi` writes it to
 //! `docs/guide/reference/openapi.json`, the daemon serves those bytes, and the contract test fails
 //! when the committed copy and the code disagree.
 

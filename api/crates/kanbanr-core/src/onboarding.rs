@@ -21,8 +21,7 @@ use std::path::PathBuf;
 pub const ONBOARDING_FILE: &str = "onboarding.yaml";
 
 /// Where a project's onboarding import stands: the parts imported, and when it was closed.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Onboarding {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<Part>,
@@ -34,12 +33,8 @@ pub struct Onboarding {
 }
 
 /// One imported part: when, by whom, from where, and what it held.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(
-    feature = "schema",
-    derive(schemars::JsonSchema),
-    schemars(rename = "OnboardingPart")
-)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "OnboardingPart")]
 pub struct Part {
     pub at: String,
     #[serde(default)]

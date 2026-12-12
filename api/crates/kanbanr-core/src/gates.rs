@@ -14,8 +14,7 @@ use std::path::{Path, PathBuf};
 /// The two places a result can come from.
 pub const SOURCES: [&str; 2] = ["person", "local"];
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct GateResult {
     pub name: String,
     /// The full commit the result is about.

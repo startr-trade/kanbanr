@@ -30,8 +30,9 @@ pub const RETIRE_BELOW: f64 = 0.25;
 const AFFIRM: f64 = 0.15;
 const CONTRADICT: f64 = 0.45;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum LessonKind {
     /// Something that worked and is worth repeating.
@@ -43,8 +44,9 @@ pub enum LessonKind {
     Decision,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum LessonStatus {
     /// Recorded, not yet confirmed by anything else.
@@ -56,8 +58,7 @@ pub enum LessonStatus {
     Retired,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Lesson {
     /// `L-1`, `L-2`, … assigned on save.
     #[serde(default)]
@@ -95,8 +96,7 @@ pub struct Lesson {
     pub history: Vec<Judgement>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Judgement {
     pub at: String,
     /// `affirmed` | `contradicted`.

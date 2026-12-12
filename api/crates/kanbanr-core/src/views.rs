@@ -53,8 +53,7 @@ pub fn snapshot_warning(repo: &str, commit: &str) -> String {
 /// What a view answers with: the same shape as katalogr's ViewAnswer, so one renderer draws both.
 /// Field order is the wire order; no `serde_json::Value` is in it (its key order would follow the
 /// build's `preserve_order` feature and break "same bytes").
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ViewAnswer {
     pub schema: u32,
     pub view_format: u32,
@@ -69,15 +68,13 @@ pub struct ViewAnswer {
     pub warnings: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ViewQueryJson {
     pub op: String,
     pub args: BTreeMap<String, String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ViewGraph {
     pub edges: Vec<GraphEdge>,
     pub nodes: Vec<GraphNode>,
@@ -86,8 +83,7 @@ pub struct ViewGraph {
     pub total: usize,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct GraphNode {
     pub id: String,
     /// "folder" or "doc".
@@ -103,8 +99,7 @@ pub struct GraphNode {
     pub diagrams: Option<usize>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct GraphEdge {
     pub from: String,
     /// "holds".

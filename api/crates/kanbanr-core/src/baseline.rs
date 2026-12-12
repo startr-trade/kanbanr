@@ -23,8 +23,7 @@ fn is_false(b: &bool) -> bool {
 }
 
 /// The whole record.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Baseline {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub packs: Vec<PackRecord>,
@@ -35,13 +34,12 @@ pub struct Baseline {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub revisions: Vec<Revision>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// A pack the project follows, or followed: a removed pack is kept, and its entries stay.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PackRecord {
     #[serde(flatten)]
     pub source: ProfileSource,
@@ -49,13 +47,12 @@ pub struct PackRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub removed: Option<Stamp>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// One entry of the baseline: a requirement, constraint, non-goal or practice an answer records.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Entry {
     pub id: String,
     pub pack: String,
@@ -82,13 +79,12 @@ pub struct Entry {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub superseded_by: String,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// The standing answer of an area.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AreaState {
     Answered,
@@ -154,7 +150,6 @@ impl<'de> Deserialize<'de> for Chosen {
 
 /// The published schema says what the wire carries: the bare option id, or `{option, value}` when
 /// the option carries a value. A derived schema would claim the object form always.
-#[cfg(feature = "schema")]
 impl schemars::JsonSchema for Chosen {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         "Chosen".into()
@@ -183,8 +178,7 @@ pub fn option_ids(chosen: &[Chosen]) -> Vec<String> {
 }
 
 /// The standing answer per area; history is in the revisions.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct AreaRecord {
     pub id: String,
     pub state: AreaState,
@@ -201,13 +195,12 @@ pub struct AreaRecord {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub revision: String,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// One answer of a revision (or of an answers file).
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Answer {
     pub area: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -269,8 +262,7 @@ impl<'de> Deserialize<'de> for Answer {
 }
 
 /// A proposed change to the baseline, and what became of it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Revision {
     pub id: String,
     /// The item whose design asked; empty at setup.
@@ -290,13 +282,12 @@ pub struct Revision {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub withdrawn: Option<Stamp>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// Where a revision stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RevisionState {
     Proposed,
@@ -632,8 +623,7 @@ pub fn followed_in_force(b: &Baseline) -> Vec<&Entry> {
 }
 
 /// What the agent proposes: the answers, and the item whose design asked (empty at setup).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Proposal {
     #[serde(default)]
     pub item: String,
@@ -1386,8 +1376,7 @@ pub fn touched<'a>(b: &'a Baseline, design: &str) -> Vec<(&'a Entry, Vec<String>
 
 /// A design naming an option of an answered area outside its answer: a flag to read, never a
 /// judgment (as drift is, FTR-013).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Contradiction {
     pub entry: String,
     pub option: String,
@@ -1440,8 +1429,7 @@ fn standing_status(b: &Baseline, area: &str) -> AreaStatus {
 }
 
 /// An area a design touches that the baseline has not answered.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct OpenArea {
     pub area: String,
     pub pack: String,
@@ -1484,8 +1472,7 @@ pub fn open_areas(
 // ---- the packs' status (`GET /projects/{p}/profile`) ------------------------------------------
 
 /// One pack the project follows or followed, against its library's current copy.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct PackStatus {
     pub name: String,
     pub library: Library,
@@ -1501,8 +1488,7 @@ pub struct PackStatus {
 }
 
 /// The packs of a project with their drift (FTR-033 R-5).
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct ProfileStatus {
     pub packs: Vec<PackStatus>,
 }
@@ -1539,8 +1525,7 @@ pub fn profile_status(
 // ---- the view ---------------------------------------------------------------------------------
 
 /// A pack the project follows or followed, with what its library's copy says now.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PackView {
     #[serde(flatten)]
     pub record: PackRecord,
@@ -1549,8 +1534,7 @@ pub struct PackView {
 }
 
 /// One entry as the Baseline page shows it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct EntryView {
     #[serde(flatten)]
     pub entry: Entry,
@@ -1563,8 +1547,7 @@ pub struct EntryView {
 }
 
 /// One area as the Baseline page shows it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct AreaView {
     pub id: String,
     pub pack: String,
@@ -1581,8 +1564,7 @@ pub struct AreaView {
 }
 
 /// One revision with what accepting it does.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct RevisionView {
     #[serde(flatten)]
     pub revision: Revision,
@@ -1611,8 +1593,7 @@ pub struct RevisionView {
 }
 
 /// The Baseline page's whole read.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BaselineView {
     pub packs: Vec<PackView>,
     pub areas: Vec<AreaView>,

@@ -95,8 +95,7 @@ pub fn parse_pick(
 }
 
 /// Where a read at a pick takes its bytes from: git objects at a commit, or the working tree.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
     Git,
@@ -106,15 +105,14 @@ pub enum Source {
 /// A pick resolved to a position (FTR-004). `state.position.commit` is `Some` for every
 /// [`Source::Git`] value, and then `state.changed` is empty. Serialises the position as
 /// `position`; the changed paths are not sent.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Picked {
     /// The pick's text, as [`Pick`]'s Display gives it.
     pub pick: String,
     /// `main`, `worktree`, `item`, `sprint`, `release` or `commit`.
     pub kind: &'static str,
     #[serde(rename = "position", serialize_with = "position_only")]
-    #[cfg_attr(feature = "schema", schemars(with = "PositionRef"))]
+    #[schemars(with = "PositionRef")]
     pub state: WorkingState,
     pub source: Source,
     /// What the banner shows: `FTR-004 · feat/FTR-004-read-docs @ 1a2b3c4`, `main @ 6a973c6`.
@@ -347,8 +345,7 @@ fn resolve_commit(cx: &Ctx<'_>, pick: &Pick, text: &str) -> Result<Picked> {
 }
 
 /// One entry of the position picker (FTR-004): whether it resolves here, and why not.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct PickView {
     pub pick: String,
     pub kind: &'static str,

@@ -20,8 +20,9 @@ pub const FOLDER: &str = "tasklog";
 
 /// The builds a task ran while it was in progress, summed (from the machine-local build log,
 /// FTR-062).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 pub struct BuildTotals {
     pub runs: u32,
     pub red: u32,
@@ -30,8 +31,7 @@ pub struct BuildTotals {
 }
 
 /// One change of one task's state.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct TaskEvent {
     /// RFC3339, the `changed_at` the task write recorded.
     pub at: String,
@@ -77,8 +77,7 @@ pub fn read_all(data_dir: &Path, project: &str) -> Vec<TaskEvent> {
 }
 
 /// What a task took, derived from its events.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct TaskActual {
     /// `CODE/TL-001/T3`.
     pub id: String,
@@ -199,8 +198,7 @@ pub fn kind_of(writes: &[String]) -> &'static str {
 }
 
 /// Estimates against actuals for one kind of task.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct KindRatio {
     pub kind: String,
     pub tasks: usize,

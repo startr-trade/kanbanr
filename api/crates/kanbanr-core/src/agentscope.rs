@@ -261,8 +261,7 @@ impl Scope {
 
 /// Who a write under a scope was made by: the person, by the agent for the item. Recorded on the
 /// activity entry and the event.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ByAgent {
     /// The scope it was made under, `SC-007`.
     pub scope: String,

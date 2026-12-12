@@ -71,8 +71,7 @@ fn is_false(b: &bool) -> bool {
 }
 
 /// A pack's header. Optional in a draft; `kanbanr profile save` writes it.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ProfileHeader {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -84,26 +83,24 @@ pub struct ProfileHeader {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub requires: Vec<String>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// One pack file.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ProfileFile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<ProfileHeader>,
     #[serde(default)]
     pub areas: Vec<Area>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// When an area is asked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Asks {
     Setup,
@@ -111,8 +108,9 @@ pub enum Asks {
 }
 
 /// Whether an area takes one option or several in one answer.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Select {
     #[default]
@@ -127,16 +125,14 @@ impl Select {
 }
 
 /// An area is asked only when another area's answer set meets one of `options`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct When {
     pub area: String,
     pub options: Vec<String>,
 }
 
 /// One question of a pack.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Area {
     pub id: String,
     pub title: String,
@@ -152,7 +148,7 @@ pub struct Area {
     #[serde(default)]
     pub options: Vec<AreaOption>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
@@ -171,8 +167,7 @@ impl Area {
 }
 
 /// One answer an area offers, with its reasoning and what it records.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct AreaOption {
     pub id: String,
     pub label: String,
@@ -201,13 +196,12 @@ pub struct AreaOption {
     #[serde(default, skip_serializing_if = "Adds::is_empty")]
     pub adds: Adds,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// What in the project implies an option.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum Detect {
     /// An exact relative path, a folder (trailing `/`), or `*.ext`.
@@ -219,8 +213,9 @@ pub enum Detect {
 }
 
 /// The four kinds an answer records in the baseline.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Nfr,
@@ -241,8 +236,7 @@ impl Kind {
 }
 
 /// One baseline entry an option records.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Records {
     pub kind: Kind,
     pub text: String,
@@ -265,7 +259,7 @@ pub struct Records {
     )]
     pub excludes: Vec<String>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
@@ -287,8 +281,7 @@ fn one_or_many<'de, D: serde::Deserializer<'de>>(
 }
 
 /// What an option adds to the work.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Adds {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tasks: Vec<String>,
@@ -301,7 +294,7 @@ pub struct Adds {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub release_gates: Vec<ReleaseGateAdd>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
@@ -312,16 +305,14 @@ impl Adds {
 }
 
 /// A gate a release stage must then require.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ReleaseGateAdd {
     pub stage: String,
     pub gate: String,
 }
 
 /// Which pack a project follows, from which library, at which version and content rev.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ProfileSource {
     pub name: String,
     pub library: Library,
@@ -938,8 +929,7 @@ pub fn resolve(
 
 /// One pack the board can apply: `GET /profiles`. A personal pack is known here only by name and
 /// the projects that follow it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct ProfileListing {
     pub name: String,
     pub library: Library,
@@ -1189,8 +1179,7 @@ pub fn diff(applied: &ProfileFile, current: &ProfileFile) -> Vec<String> {
 }
 
 /// How a pack a project follows stands against its library's current copy.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Drift {
     /// What the project follows.
     pub source: ProfileSource,
@@ -1323,8 +1312,7 @@ const WALK_SKIP: [&str; 7] = [
 const TEXT_LIMIT: u64 = 256 * 1024;
 
 /// An option the project's folder or facts record implies, and what implied it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Detected {
     pub option: String,
     /// The matching path, `file: contains`, or `facts: <fact>=<value>`.
@@ -1578,8 +1566,7 @@ pub const RECORDS_TO: &str = "the baseline (`projects/<id>/baseline.yaml`), as a
                               revision for you to accept on the Baseline page";
 
 /// One option as the dialog offers it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct AskedOption {
     pub id: String,
     pub label: String,
@@ -1596,8 +1583,7 @@ pub struct AskedOption {
 }
 
 /// One area the dialog asks.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct AskedArea {
     pub id: String,
     pub pack: String,
@@ -1620,8 +1606,7 @@ pub struct AskedArea {
 }
 
 /// What to ask now, and where the rest stands.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Ask {
     pub packs: Vec<ProfileSource>,
     pub at: Asks,
@@ -1643,8 +1628,7 @@ pub struct Ask {
 }
 
 /// One option with its reasoning, for "Explain the options".
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ExplainedOption {
     pub id: String,
     pub label: String,
@@ -1654,8 +1638,7 @@ pub struct ExplainedOption {
 }
 
 /// An area explained: every option's three texts and what in the project bears on it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Explained {
     pub area: String,
     pub title: String,

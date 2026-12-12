@@ -54,6 +54,10 @@ time.workspace = true
 # already in the tree.
 chromiumoxide = "0.9.1"
 futures = { version = "0.3", default-features = false, features = ["std"] }
+# Feature alignment (MNT-027): the features the test build's dev-dependencies turn on, so the shipped build and the test build are one set of units. test_pipeline_practices.BuildOnce checks it.
+hashbrown = { version = "0.17", features = ["default"] }
+num-traits = { version = "0.2", features = ["i128"] }
+regex-automata = { version = "0.4", features = ["dfa-search", "nfa", "perf"] }
 
 [dev-dependencies]
 # FEAT-034 unit tests inspect the data repo's commit log directly (vendored, matches kanbanr-core).

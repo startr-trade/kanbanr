@@ -28,8 +28,19 @@ use time::format_description::well_known::Rfc3339;
 // ---- names ----------------------------------------------------------------------------------
 
 /// What kind of thing a [`Name`] is; it decides how a text must hold it to match (see [`scan`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum NameKind {
     Flag,
@@ -42,8 +53,9 @@ pub enum NameKind {
 }
 
 /// Something a change put in the code that a text may describe.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, schemars::JsonSchema,
+)]
 pub struct Name {
     pub kind: NameKind,
     pub text: String,
@@ -651,8 +663,7 @@ pub(crate) fn items_changes(
 // ---- scanning a text ------------------------------------------------------------------------
 
 /// A name a text holds, with the lines it is on (1-based).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Hit {
     pub name: Name,
     pub lines: Vec<usize>,
@@ -801,8 +812,9 @@ fn normalize_route_line(line: &str) -> String {
 // ---- what is linked -------------------------------------------------------------------------
 
 /// What kind of text a flag points at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum TargetKind {
     Doc,
@@ -811,8 +823,9 @@ pub enum TargetKind {
 }
 
 /// A text linked to an item.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
 pub struct Target {
     pub kind: TargetKind,
     /// The doc path, the ADR id or the item code.
@@ -992,8 +1005,7 @@ pub(crate) fn linked_in(
 // ---- flags ----------------------------------------------------------------------------------
 
 /// A commit that changed a flagged name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct CommitRef {
     pub sha: String,
     pub at: String,
@@ -1004,8 +1016,7 @@ pub struct CommitRef {
 
 /// One edit to a flagged text after the change that opened the flag (DEF-050). `sha` is empty for
 /// an edit not yet committed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Edit {
     pub sha: String,
     /// RFC 3339.
@@ -1025,8 +1036,7 @@ pub struct Version {
 /// A linked text that names something changed in the code. A flag says which text names which
 /// changed name, never that the text is wrong. It stays open after the text is edited, until a
 /// check settles it (DEF-050).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Flag {
     pub target: Target,
     pub via: Vec<String>,
@@ -1735,8 +1745,7 @@ pub const NEEDS_REPO: &str =
 
 /// Every flag for the board (or one item), with when it was generated, so two runs can be compared
 /// later (FTR-013 R-8).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Report {
     /// RFC 3339.
     pub generated_at: String,
@@ -1749,8 +1758,7 @@ pub struct Report {
 // ---- the latest background result (FTR-045) ---------------------------------------------------
 
 /// Where the daemon's background drift result stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum LatestState {
     /// The last result is at the current board and code revisions.
@@ -1766,8 +1774,7 @@ pub enum LatestState {
 }
 
 /// The revisions and time a background drift result was computed at.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct AsOf {
     /// The board's HEAD commit, read before the run.
     pub board_rev: String,
@@ -1780,8 +1787,7 @@ pub struct AsOf {
 }
 
 /// The latest background drift result for a project, kept in the daemon's memory only (ADR-0005).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Latest {
     pub state: LatestState,
     /// The last result's revisions and time; absent before the first result.

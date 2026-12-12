@@ -183,8 +183,7 @@ pub fn overlaps(a: &[String], b: &[String], append_only: &[String]) -> Vec<Strin
 }
 
 /// Why an open task cannot start now.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub enum Wait {
     /// A task it waits on is not Completed.
     Dependency(String),
@@ -198,8 +197,7 @@ pub enum Wait {
 }
 
 /// A task that is running or free to start.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct ReadyTask {
     pub id: String,
     pub text: String,
@@ -211,16 +209,14 @@ pub struct ReadyTask {
 }
 
 /// A task that cannot start yet, and every reason why.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct WaitingTask {
     pub id: String,
     pub waits: Vec<Wait>,
 }
 
 /// What can run now in a project.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct TaskReadiness {
     pub running: Vec<ReadyTask>,
     pub ready: Vec<ReadyTask>,
