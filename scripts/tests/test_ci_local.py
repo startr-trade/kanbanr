@@ -363,8 +363,11 @@ class WorkflowsAreClassified(unittest.TestCase):
 STUB_CARGO = """#!/bin/sh
 printf '%s\\n' "$*" >> "$STUB_LOG"
 case "${1:-} ${2:-}" in
-    "nextest --version") exit "${STUB_NEXTEST_VERSION:-0}" ;;
-    "nextest run") exit "${STUB_NEXTEST_RUN:-0}" ;;
+    "nextest --version")
+        [ "${STUB_NEXTEST_VERSION:-0}" = 0 ] && echo "cargo-nextest ${STUB_NEXTEST_V:-0.9.151}"
+        exit "${STUB_NEXTEST_VERSION:-0}" ;;
+    "nextest run") [ -n "${STUB_ENV_LOG:-}" ] && printf 'KANBANR_BOARD_FENCE=%s\n' "${KANBANR_BOARD_FENCE:-}" >> "$STUB_ENV_LOG"
+        exit "${STUB_NEXTEST_RUN:-0}" ;;
 esac
 exit 0
 """
@@ -455,6 +458,110 @@ class TestScript(unittest.TestCase):
         r = self.run_script(*args, nextest=False)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.logged(), [self.VERSION, "test --locked -p kanbanr-cli --test build_stamp -- --ignored"])
+
+
+    # MNT-027 R-1: the build stage's archive and doctest forms, and the archive run that builds nothing.
+
+    def archive_fixture(self, root: str | None = None, made_by: str | None = None) -> tuple[Path, Path]:
+        """An archive file beside its workspace-root note, and an executable staged binary."""
+        folder = self.bin.parent / "out"
+        folder.mkdir(exist_ok=True)
+        archive = folder / "tests.tar.zst"
+        archive.write_bytes(b"archive")
+        (folder / "workspace-root").write_text((root or str(self.API)) + "\n")
+        version = folder / "nextest-version"
+        if made_by is None:
+            version.unlink(missing_ok=True)
+        else:
+            version.write_text(made_by + "\n")
+        staged = self.bin.parent / "kanbanr"
+        staged.write_text("#!/bin/sh\n")
+        staged.chmod(0o755)
+        return archive, staged
+
+    API = (ci_local.ROOT / "api").resolve()
+
+    def test_an_archive_run_builds_nothing_and_remaps_the_workspace(self) -> None:
+        archive, staged = self.archive_fixture(made_by="0.9.151")
+        env_log = self.bin.parent / "env.log"
+        run = f"nextest run --archive-file {archive} --workspace-remap {self.API} --no-fail-fast"
+        r = self.run_script(
+            "-E", "package(kanbanr-cli)",
+            KANBANR_TEST_ARCHIVE=str(archive), KANBANR_TEST_BIN=str(staged), STUB_ENV_LOG=str(env_log),
+            KANBANR_TEST_PROFILE="release", KANBANR_TEST_TARGET="x86_64-unknown-linux-gnu",
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.logged(), [self.VERSION, f"{run} -E package(kanbanr-cli)"])
+        self.assertIn(f"test.sh: archive {archive}; the doctests ran in the build stage", r.stdout)
+        self.assertEqual(env_log.read_text().splitlines(), ["KANBANR_BOARD_FENCE=temp"])
+        for line in self.logged():
+            self.assertFalse(line.startswith(("test ", "nextest archive", "build")), line)
+        r = self.run_script(
+            "--ignored", "-E", "binary(build_stamp)",
+            KANBANR_TEST_ARCHIVE=str(archive), KANBANR_TEST_BIN=str(staged), KANBANR_NEXTEST_PROFILE="hosted",
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(
+            self.logged(),
+            [self.VERSION, f"{run} --profile hosted --run-ignored only -E binary(build_stamp)"],
+        )
+        r = self.run_script(KANBANR_TEST_ARCHIVE=str(archive), KANBANR_TEST_BIN=str(staged), run=100)
+        self.assertEqual(r.returncode, 100)
+
+    def test_an_archive_run_needs_the_staged_binary_and_the_archive(self) -> None:
+        archive, staged = self.archive_fixture()
+        ok = {"KANBANR_TEST_ARCHIVE": str(archive), "KANBANR_TEST_BIN": str(staged)}
+        cases = [
+            ({**ok, "KANBANR_TEST_RUNNER": "cargo"}, {}, "test.sh: an archive runs only under cargo-nextest"),
+            ({**ok, "KANBANR_TEST_ARCHIVE": str(archive) + ".gone"}, {},
+             f"test.sh: no test archive at {archive}.gone; make ci's build stage writes it"),
+            ({"KANBANR_TEST_ARCHIVE": str(archive)}, {}, "test.sh: an archive run needs KANBANR_TEST_BIN, the staged binary"),
+            ({**ok, "KANBANR_TEST_BIN": str(self.bin.parent / "absent")}, {},
+             "test.sh: an archive run needs KANBANR_TEST_BIN, the staged binary"),
+            (ok, {"root": "/elsewhere/api"},
+             "test.sh: the archive was built for /elsewhere/api; its tests read paths compiled in, so it runs from there only"),
+            (ok, {"made_by": "0.9.200"}, "0.9.200"),
+        ]
+        for env, fixture, said in cases:
+            with self.subTest(said=said):
+                self.archive_fixture(**fixture)
+                r = self.run_script(**env)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn(said, r.stderr)
+                self.assertFalse([line for line in self.logged() if line.startswith(("nextest run", "test ", "build"))])
+        # The same or an older nextest made it: the run goes ahead.
+        for made_by, host in (("0.9.200", "0.9.200"), ("0.9.100", "0.9.151")):
+            self.archive_fixture(made_by=made_by)
+            r = self.run_script(**ok, STUB_NEXTEST_V=host)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_archive_and_doc_forms_build_or_doctest_only(self) -> None:
+        file = str(self.bin.parent / "out" / "tests.tar.zst")
+        r = self.run_script("--archive", file)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.logged(), [self.VERSION, f"nextest archive --locked --workspace --archive-file {file}"])
+        r = self.run_script(
+            "--archive", file,
+            CARGO_BUILD_JOBS="3", KANBANR_TEST_PROFILE="release", KANBANR_TEST_TARGET="x86_64-unknown-linux-gnu",
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(
+            self.logged(),
+            [self.VERSION, "nextest archive --locked --workspace --build-jobs 3 --cargo-profile release "
+             f"--target x86_64-unknown-linux-gnu --archive-file {file}"],
+        )
+        r = self.run_script("--archive", file, nextest=False)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("test.sh: an archive needs cargo-nextest", r.stderr)
+        self.assertEqual(self.logged(), [self.VERSION])
+        r = self.run_script("--doc", KANBANR_TEST_PROFILE="release", KANBANR_TEST_TARGET="x86_64-unknown-linux-gnu")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(
+            self.logged(), [self.VERSION, f"{self.DOCTESTS} --release --target x86_64-unknown-linux-gnu"]
+        )
+        # --archive and --doc win over KANBANR_TEST_ARCHIVE: the build stage sets neither run's archive.
+        r = self.run_script("--doc", KANBANR_TEST_ARCHIVE=file)
+        self.assertEqual(self.logged(), [self.VERSION, self.DOCTESTS])
 
 
 class KeptRuns(unittest.TestCase):
