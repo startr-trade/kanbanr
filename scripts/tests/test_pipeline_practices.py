@@ -1154,6 +1154,17 @@ class BuildOnce(unittest.TestCase):
         self.assertEqual(copies, ["COPY kanbanr /usr/local/bin/kanbanr"])
         self.assertIsNone(ci_local.dockerfile_refreshes_packages(DOCKERFILE.read_text()))
 
+    def test_the_builder_image_names_a_user_and_a_health_setting(self) -> None:
+        """The builder image names a non-root user and a health setting, so the local image scan finds nothing in it (DEF-141)."""
+        lines = BUILDER_DOCKERFILE.read_text().splitlines()
+        users = [s.strip() for s in lines if s.startswith("USER ")]
+        self.assertEqual(len(users), 1, "docker/builder.Dockerfile must name exactly one USER line")
+        value = users[0][len("USER "):].strip()
+        self.assertNotIn(value, ("root", "0"), "docker/builder.Dockerfile: USER must not be root")
+        self.assertFalse(value.startswith("0:"), "docker/builder.Dockerfile: USER must not be uid 0")
+        healths = [s for s in lines if s.startswith("HEALTHCHECK")]
+        self.assertTrue(healths, "docker/builder.Dockerfile must carry a HEALTHCHECK line")
+
 
 if __name__ == "__main__":
     unittest.main()

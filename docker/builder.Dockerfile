@@ -9,3 +9,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN rustup component add rustfmt clippy
 ARG NEXTEST_VERSION=0.9.151
 RUN cargo install --locked --version "${NEXTEST_VERSION}" cargo-nextest
+
+# The build stage runs this image as the caller (--user in scripts/pipeline/builder.sh); the image
+# itself names a non-root user so that it never defaults to root (DEF-141).
+USER 10001
+# The image runs one command and exits; it has no health to report.
+HEALTHCHECK NONE

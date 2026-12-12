@@ -625,6 +625,18 @@ class BuildOnce(unittest.TestCase):
         self.assertEqual(log.read_text(), "deploy.yml kind: Y\tbuilder.sh (container build)\n")
         self.assertFalse(docker_log.exists())
 
+    def test_cargo_s_target_probe_runs_under_the_guard(self) -> None:
+        """Cargo's target probe carries a crate name and --print and compiles nothing: the guard runs it (DEF-141)."""
+        rustc = self.stub("rustc", "#!/bin/sh\necho stub-rustc \"$@\"\nexit 0\n")
+        log = self.tmp / "refused.tsv"
+        guard = str(self.PIPELINE / "refuse-compile.sh")
+        r = self.run_sh(guard, str(rustc), "-", "--crate-name", "___", "--print=file-names",
+                        "--crate-type", "bin", CARGO_PKG_NAME="kanbanr-core",
+                        KANBANR_GATE_STEP="ci.yml release-extras: X", KANBANR_REFUSED_LOG=str(log))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("stub-rustc", r.stdout)
+        self.assertTrue(not log.exists() or log.read_text() == "")
+
     def test_the_image_binary_digest_must_equal_the_tested_binary(self) -> None:
         """R-4: the image's kanbanr is checked by digest against the staged binary, without running it."""
         tested = self.tmp / "payload" / "kanbanr"
