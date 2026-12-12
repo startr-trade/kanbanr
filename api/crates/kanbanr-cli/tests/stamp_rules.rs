@@ -11,10 +11,8 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "kanbanr-stamp-rules-{name}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("kanbanr-stamp-rules-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         Scratch(dir)
@@ -28,8 +26,11 @@ impl Scratch {
     fn tagged(&self, rel: &str) {
         let dir = self.0.join(rel);
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55\n")
-            .unwrap();
+        std::fs::write(
+            dir.join("CACHEDIR.TAG"),
+            "Signature: 8a477f597d28d172789f06886806bc55\n",
+        )
+        .unwrap();
     }
 
     fn folder(&self, rel: &str) {
@@ -50,7 +51,10 @@ fn build_stamp_is_clean_when_only_the_build_folder_is_untracked() {
     s.tagged("tools/x/target");
 
     assert!(!is_dirty("", s.root()), "nothing reported");
-    assert!(!is_dirty("?? target/\n", s.root()), "a target folder at the root");
+    assert!(
+        !is_dirty("?? target/\n", s.root()),
+        "a target folder at the root"
+    );
     assert!(
         !is_dirty("?? target/\n?? tools/x/target/\n", s.root()),
         "target folders at any depth"
@@ -63,11 +67,23 @@ fn build_stamp_is_dirty_when_a_source_file_differs() {
     s.tagged("target");
     s.folder("notes");
 
-    assert!(is_dirty(" M src/main.rs\n", s.root()), "a modified tracked file");
+    assert!(
+        is_dirty(" M src/main.rs\n", s.root()),
+        "a modified tracked file"
+    );
     // The build script trims git's output, which drops the first line's leading blank.
-    assert!(is_dirty("M src/main.rs", s.root()), "the same line, trimmed");
-    assert!(is_dirty("?? src/new.rs\n", s.root()), "an untracked source file");
-    assert!(is_dirty("?? notes/\n", s.root()), "an untracked folder with no tag");
+    assert!(
+        is_dirty("M src/main.rs", s.root()),
+        "the same line, trimmed"
+    );
+    assert!(
+        is_dirty("?? src/new.rs\n", s.root()),
+        "an untracked source file"
+    );
+    assert!(
+        is_dirty("?? notes/\n", s.root()),
+        "an untracked folder with no tag"
+    );
     assert!(
         is_dirty("?? target/\n M src/main.rs\n", s.root()),
         "build output beside a modified file"
