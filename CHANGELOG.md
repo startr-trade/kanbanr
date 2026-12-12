@@ -6,6 +6,8 @@ All notable changes to kanbanr are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
 ### Added
 
 - Retrospective onboarding: `kanbanr onboard import` brings a project's history onto a new board under its original dates, in previewed parts, then `kanbanr onboard close` ends it. Imported items, status moves and releases recorded from history keep their original dates beside the day of the import (`recorded_at`), are shown as imported in `feature show`, `activity`, `release list` and the monitor, and are left out of cycle times, rework and other measured figures. Dates are checked (full timestamps, not in the future, not before the code repository's first commit, in order), the import is one commit with its true time, and it is refused once work is recorded live; no other command takes an original date (FTR-131).
@@ -1946,7 +1948,8 @@ reported against it.
 - Optional Docker image and a two-layer test story (Docker-less integration + a testcontainers
   packaging smoke).
 
-[Unreleased]: https://github.com/startr-trade/kanbanr/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/startr-trade/kanbanr/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/startr-trade/kanbanr/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/startr-trade/kanbanr/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/startr-trade/kanbanr/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/startr-trade/kanbanr/compare/v0.6.0...v0.6.1
