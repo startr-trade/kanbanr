@@ -44,8 +44,7 @@ pub const QUIET_RELEASES: usize = 5;
 // ---------------------------------------------------------------------------------------------
 
 /// A job name's OS class: the first rule whose `match` finds the name wins.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct OsClass {
     #[serde(rename = "match", default)]
     pub pattern: String,
@@ -54,8 +53,7 @@ pub struct OsClass {
 }
 
 /// A step that builds a unit (O8): `step` is matched against the step's name.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct BuildRule {
     #[serde(default)]
     pub step: String,
@@ -67,8 +65,7 @@ pub struct BuildRule {
 
 /// How this project's pipeline is read, and the targets per release
 /// (`projects/<id>/measures/config.yaml`).
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct MeasuresConfig {
     #[serde(default)]
     pub schema: u32,
@@ -159,8 +156,18 @@ pub fn set_config(store: &Store, id: &str, cfg: &MeasuresConfig) -> Result<()> {
 
 /// One raw file read: its kind, its id (a run id, a gate's time, or the kind's own name) and the
 /// sha256 of its bytes. No path, no name.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Serialize,
+    Deserialize,
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Default,
+    schemars::JsonSchema,
+)]
 pub struct RecordDigest {
     pub kind: String,
     pub id: String,
@@ -169,8 +176,7 @@ pub struct RecordDigest {
 
 /// The release window: from the first entry into the intent stage to the tag, or to the
 /// derivation time for a release not yet tagged.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct Window {
     #[serde(default)]
     pub intent_at: String,
@@ -181,8 +187,7 @@ pub struct Window {
 }
 
 /// O1: person touches between release intent and tag.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct O1 {
     /// Board commits with a person origin.
     pub recorded: u64,
@@ -194,8 +199,7 @@ pub struct O1 {
 }
 
 /// O2: person touches inside the worst fix loop.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct O2 {
     /// The largest count of O1 events inside one fix loop.
     pub touches: u64,
@@ -204,8 +208,7 @@ pub struct O2 {
 }
 
 /// O5: intent to tag, split three ways. Whole seconds.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct O5 {
     pub total_s: i64,
     pub machine_s: i64,
@@ -214,8 +217,7 @@ pub struct O5 {
 }
 
 /// O6: the longest fix loop, in whole seconds, and how many are still open.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct O6 {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub longest_s: Option<i64>,
@@ -224,8 +226,7 @@ pub struct O6 {
 }
 
 /// O7: compute per release.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct O7 {
     /// Hosted billable minutes, each job's rounded up.
     pub minutes: u64,
@@ -239,8 +240,7 @@ pub struct O7 {
 }
 
 /// O8: builds per key, and rerun waste.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct O8 {
     pub per_key_max: u64,
     pub tag_build_minutes: u64,
@@ -248,8 +248,7 @@ pub struct O8 {
 }
 
 /// O9: escaped failures, and the shipped targets tested on their own system.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct O9 {
     pub reach_main: u64,
     pub shipped: Vec<String>,
@@ -257,8 +256,7 @@ pub struct O9 {
 }
 
 /// The nine outcomes. One whose inputs are missing is absent, and the run's notes say why.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct Outcomes {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub o1: Option<O1>,
@@ -281,8 +279,18 @@ pub struct Outcomes {
 }
 
 /// A test a hosted job failed, with its OS class and the tier that caught it.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Serialize,
+    Deserialize,
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Default,
+    schemars::JsonSchema,
+)]
 pub struct Escape {
     pub test: String,
     pub os: String,
@@ -292,8 +300,7 @@ pub struct Escape {
 }
 
 /// How many times one (unit, target, profile) key was built.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default, schemars::JsonSchema)]
 pub struct BuildCount {
     pub unit: String,
     pub target: String,
@@ -302,8 +309,7 @@ pub struct BuildCount {
 }
 
 /// One check: how many times it ran in the window and how many times it failed.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default, schemars::JsonSchema)]
 pub struct CheckCount {
     pub check: String,
     pub runs: u64,
@@ -311,8 +317,7 @@ pub struct CheckCount {
 }
 
 /// One fix loop: a check's first red to its next green, with the touches inside it.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct FixLoop {
     pub check: String,
     pub opened_at: String,
@@ -326,8 +331,7 @@ pub struct FixLoop {
 }
 
 /// One derivation, as kept in `measures/<version>/<YYYYMMDDTHHMMSSZ>.yaml`.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct MeasureRun {
     #[serde(default)]
     pub schema: u32,
@@ -358,7 +362,7 @@ pub struct MeasureRun {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -1546,8 +1550,7 @@ pub fn derive(
 // ---------------------------------------------------------------------------------------------
 
 /// The previous measured release's newest outcomes.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct PreviousMeasures {
     pub version: String,
     pub derived_at: String,
@@ -1556,8 +1559,7 @@ pub struct PreviousMeasures {
 
 /// What the Releases page shows for one release: the newest derivation, this release's targets,
 /// the previous measured release's outcomes, and the checks that caught nothing lately.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct MeasuresView {
     pub version: String,
     pub run: Option<MeasureRun>,
@@ -1581,8 +1583,7 @@ pub const NOTHING_TO_MEASURE: &str = "nothing to measure";
 
 /// One outcome as shown: its key (`O1`), name, value with its unit, this release's target with its
 /// unit, the previous release's value, and its state against the target.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct OutcomeRow {
     pub key: String,
     pub name: String,

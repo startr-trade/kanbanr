@@ -72,7 +72,6 @@ pub mod mirror;
 pub mod models;
 pub mod monitorindex;
 pub mod onboarding;
-#[cfg(feature = "schema")]
 pub mod openapi;
 pub mod origin;
 pub mod overview;

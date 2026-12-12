@@ -26,8 +26,7 @@ pub const SCHEMA: u32 = 1;
 
 /// One system row's source as an acceptance saw it. `rev` is empty when the source cannot be
 /// pinned (a `katalogr:` view, an enforced source) or was missing.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Pin {
     #[serde(default)]
     pub row: String,
@@ -37,13 +36,12 @@ pub struct Pin {
     pub rev: String,
     /// Keys this version does not know, kept and written back (FEAT-151).
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// One acceptance of the system baseline, by the person.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Acceptance {
     #[serde(default)]
     pub at: String,
@@ -63,7 +61,7 @@ pub struct Acceptance {
     pub pins: Vec<Pin>,
     /// Keys this version does not know, kept and written back (FEAT-151).
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
@@ -72,8 +70,7 @@ fn default_schema() -> u32 {
 }
 
 /// A project's system baseline file.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Baseline {
     #[serde(default = "default_schema")]
     pub schema: u32,
@@ -87,7 +84,7 @@ pub struct Baseline {
     pub accepted: Vec<Acceptance>,
     /// Keys this version does not know, kept and written back (FEAT-151).
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
@@ -318,8 +315,7 @@ fn not_initialised() -> String {
 }
 
 /// Where the baseline stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum StateKind {
     /// No `system-baseline.yaml`.
@@ -333,8 +329,7 @@ pub enum StateKind {
 }
 
 /// One row that differs from the latest acceptance.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Change {
     pub row: String,
     pub source: String,
@@ -347,8 +342,7 @@ pub struct Change {
 
 /// The system baseline as it stands, derived from the file, the catalog and the sources. Holds no
 /// clock and reads in row order, so two reads of one board give the same bytes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct State {
     pub kind: StateKind,
     /// The file's recorded rows; before init, the applying system rows now.

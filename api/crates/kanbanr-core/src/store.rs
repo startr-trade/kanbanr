@@ -11,8 +11,7 @@ use serde::de::DeserializeOwned;
 use std::path::{Path, PathBuf};
 
 /// A fully-loaded project (config + all entities).
-#[derive(Debug, Clone, Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, serde::Deserialize, schemars::JsonSchema)]
 pub struct Project {
     pub id: String,
     pub config: ProjectConfig,

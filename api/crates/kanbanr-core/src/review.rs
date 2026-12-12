@@ -7,8 +7,7 @@ use crate::models::{ApprovalState, FeatureDefinition};
 use serde::Serialize;
 
 /// The question a review entry asks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum ApprovalKind {
     /// Finished under a recorded bypass and never agreed to (FEAT-109): ratify it.
@@ -31,8 +30,7 @@ pub enum ApprovalKind {
 }
 
 /// How a line stands in a [`line_diff`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum DiffOp {
     Same,
@@ -41,16 +39,14 @@ pub enum DiffOp {
 }
 
 /// One line of a [`line_diff`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct DiffLine {
     pub op: DiffOp,
     pub text: String,
 }
 
 /// The spec a sign-off pins, as the person is shown it (FTR-023).
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct SpecBrief {
     /// The sign-off that pins it.
     pub signoff: String,
@@ -176,15 +172,13 @@ fn split_with(
     (left, settled)
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct SettledText {
     pub flag: crate::docdrift::Flag,
     pub check: crate::models::Checked,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct ReviewEntry {
     pub code: String,
     pub title: String,
@@ -273,8 +267,7 @@ pub struct ReviewEntry {
 }
 
 /// A verdict the agent holds under a delegation in force (DEF-104).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Held {
     /// `approve`, `ratify` or `signoff:<name>`.
     pub verdict: String,
@@ -312,8 +305,7 @@ impl ReviewEntry {
 
 /// One system-baseline row a design changes, as the design-review entry lists it (FTR-006): what
 /// the latest acceptance pinned for the row and what its source reads now.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct SystemBaselineRow {
     pub row: String,
     pub source: String,
@@ -327,8 +319,7 @@ pub struct SystemBaselineRow {
 }
 
 /// One override the agent made, as the Review page shows it (DEF-043).
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct OverrideView {
     pub at: String,
     pub from: String,
@@ -511,8 +502,7 @@ pub fn docs_folded_left(entry: &ReviewEntry) -> usize {
 
 /// The system baseline as the Review page and `GET /projects/{p}/catalog/baseline` show it
 /// (FTR-006): where it stands, and the prepared acceptance waiting on the person, if one is.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct SystemBaselineReview {
     pub state: crate::systembaseline::State,
     /// The open `system-baseline` prepared record, newest first; `None` when none waits.

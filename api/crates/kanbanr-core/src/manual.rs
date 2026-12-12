@@ -20,8 +20,7 @@ pub const NOTE_MAX: usize = 4000;
 pub const RETIRED: &str = "retired";
 
 /// One kept result.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ManualResult {
     pub code: String,
     pub requirement: String,
@@ -48,13 +47,12 @@ pub struct ManualResult {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
 /// A manual test that is not green, with what a person needs to make the check.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct ManualWaiting {
     pub code: String,
     pub title: String,

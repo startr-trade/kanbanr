@@ -55,8 +55,7 @@ pub const RETIRE: &str = "retire";
 const DO_THE_CHECK: &str = "Do the check, then press Passed or Failed in the row.";
 
 /// One decision group, counted: a tab on the Review page.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct GroupCount {
     pub key: String,
     pub label: String,
@@ -74,8 +73,7 @@ pub struct GroupCount {
 }
 
 /// One row of a group: one decision waiting on one thing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ReviewRow {
     /// Unique within the group: the item's code, `<CODE>/<R-n>/<test>` for a manual check, the
     /// delegation's id, the delegated decision's id, or the ADR's id.
@@ -112,8 +110,7 @@ pub struct ReviewRow {
 }
 
 /// One group's rows, in the page's default order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct GroupSlice {
     pub key: String,
     pub label: String,
@@ -132,8 +129,7 @@ pub struct GroupSlice {
 }
 
 /// One row's full evidence: what the row's body shows when it is opened.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct RowEvidence {
     pub entry: Option<ReviewEntry>,
     pub manual: Option<ManualWaiting>,
@@ -1122,8 +1118,7 @@ pub(crate) fn queue_and_project(
 
 /// One decision group the config can have, named before any is counted: a tab the page draws at
 /// once.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct GroupOutline {
     pub key: String,
     pub label: String,
@@ -1403,8 +1398,7 @@ pub const MAX_DECISION_ITEMS: usize = 200;
 
 /// One decision the person took for several rows of one group (FTR-038 R-3): the body of
 /// `POST /projects/{p}/review/decide`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default)]
 pub struct GroupDecision {
     pub group: String,
@@ -1421,8 +1415,7 @@ pub struct GroupDecision {
 }
 
 /// One selected row, with the pins the slice showed.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default)]
 pub struct DecisionItem {
     pub key: String,

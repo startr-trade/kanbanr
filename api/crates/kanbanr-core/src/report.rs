@@ -71,8 +71,7 @@ impl Coverage {
 
 /// What one item's requirements and tests prove (FTR-048): the rule [`run`]'s coverage and stale
 /// lists use, and the one the items list and the Overview filter and count by.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ItemEvidence {
     /// The item's requirements.
     pub req_total: usize,

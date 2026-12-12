@@ -99,8 +99,19 @@ const KATALOGR_PREFIX: &str = "katalogr:";
 const CONFIG_KEY: &str = "config";
 
 /// What a row documents: the whole system, each component, or each item.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Level {
     #[default]
@@ -110,8 +121,9 @@ pub enum Level {
 }
 
 /// The three kinds a realized design becomes (ADR-0014 point 2).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceKind {
     #[default]
@@ -121,8 +133,7 @@ pub enum SourceKind {
 }
 
 /// Where a row's content comes from.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Source {
     #[serde(default)]
     pub kind: SourceKind,
@@ -141,13 +152,12 @@ pub struct Source {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
 /// One content the project documents.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Row {
     #[serde(default)]
     pub id: String,
@@ -182,7 +192,7 @@ pub struct Row {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -191,8 +201,7 @@ fn default_schema() -> u32 {
 }
 
 /// A project's catalog: its rows and the starter version they began from.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Catalog {
     #[serde(default = "default_schema")]
     pub schema: u32,
@@ -207,7 +216,7 @@ pub struct Catalog {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -218,8 +227,7 @@ impl Catalog {
 }
 
 /// Whether a row applies, why not, and what decided it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Applicability {
     pub applies: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -591,8 +599,7 @@ pub const STUB_THRESHOLD: usize = 80;
 
 /// What a row's source holds right now, derived from the board, the config and the code
 /// repository the surface has.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceState {
     /// A written doc with a body.
@@ -625,8 +632,7 @@ impl SourceState {
 }
 
 /// One protection of a row and whether the project has it in force.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ProtectionStatus {
     pub name: String,
     pub in_force: bool,
@@ -636,8 +642,7 @@ pub struct ProtectionStatus {
 }
 
 /// One row, with its derived state.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct RowStatus {
     pub id: String,
     pub title: String,
@@ -656,8 +661,7 @@ pub struct RowStatus {
 }
 
 /// A (question, perspective) pair.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, schemars::JsonSchema)]
 pub struct Cell {
     pub question: String,
     pub perspective: String,
@@ -665,8 +669,7 @@ pub struct Cell {
 
 /// The catalog as it stands: every row's state, the cells no applying row fills, and what is
 /// wrong with the catalog file. Derived, never stored (ADR-0002).
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct CatalogStatus {
     /// The facts record's content revision; empty with no facts record.
     pub facts_rev: String,

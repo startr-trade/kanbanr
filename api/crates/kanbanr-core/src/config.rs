@@ -55,8 +55,7 @@ pub fn check_schema(found: u32, understood: u32) -> crate::Result<()> {
     Ok(())
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ProjectConfig {
     /// On-disk schema version. Absent in legacy configs (defaults to 0); forward-stamped to
     /// `CURRENT_SCHEMA_VERSION` whenever the config is written.
@@ -151,13 +150,12 @@ pub struct ProjectConfig {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
 /// The code repository a project tracks (DEF-053): named and linked from the board README.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct CodeRepository {
     /// The git remote URL as recorded: `git@host:o/r.git`, `https://host/o/r.git`, or a path.
     pub url: String,
@@ -169,7 +167,7 @@ pub struct CodeRepository {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -203,8 +201,9 @@ impl CodeRepository {
 }
 
 /// Where a saved process lives (FEAT-169), in the order a name is looked up.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Library {
     /// `<board>/processes/`: shared with everyone who has the board, through its remote.
@@ -226,8 +225,7 @@ impl Library {
 }
 
 /// Which saved process a project's workflow came from, and which version of it (FEAT-169).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ProcessSource {
     pub name: String,
     pub library: Library,
@@ -254,8 +252,7 @@ pub struct ProcessHeader {
 /// How a project treats Mermaid diagrams the lint finds problems in (FEAT-200). Off by default:
 /// a write succeeds and reports the problems as warnings, which keeps the tool low-friction. Strict:
 /// a write carrying a problem is refused.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct DiagramsConfig {
     #[serde(default)]
     pub strict: bool,
@@ -265,7 +262,7 @@ pub struct DiagramsConfig {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -277,8 +274,7 @@ impl DiagramsConfig {
 }
 
 /// How tasks are planned against each other (FTR-060).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct TaskConfig {
     /// Files every item appends to: two tasks writing one of them never conflict, the merge
     /// queue orders them. Absent: `["CHANGELOG.md"]`.
@@ -290,7 +286,7 @@ pub struct TaskConfig {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -317,8 +313,7 @@ impl Default for TaskConfig {
 
 /// How agents' builds share one machine (FTR-062). Every field is optional and absent by default;
 /// [`BuildConfig::effective`](crate::buildplan) resolves the values a build uses.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BuildConfig {
     /// Builds that may run at once on the machine. Absent: `(vCPUs - reserve) / jobs`, at least 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -363,7 +358,7 @@ pub struct BuildConfig {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -383,8 +378,7 @@ pub const RESERVED_PREFIXES: &[&str] = &["MS", "ADR", "SC", "SP", "TL"];
 
 /// Which prefix an item's code gets from its kind (FEAT-217). Absent: every item is `FEAT-`, as
 /// before, and absent stays absent on disk. Kinds sharing a prefix share its counter.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct CodesConfig {
     /// The prefix of a kind with no entry; absent means `FEAT`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -398,13 +392,12 @@ pub struct CodesConfig {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
 /// A change to the codes, applied atomically by the store (FEAT-217).
-#[derive(Debug, Clone, Default, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
 pub struct CodesChange {
     /// Kind to prefix, added or replaced.
     #[serde(default)]
@@ -539,8 +532,9 @@ pub fn milestone_prefixes<'a>(codes: impl IntoIterator<Item = &'a str>) -> BTree
         .collect()
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum EstimateUnit {
     #[default]
@@ -555,8 +549,7 @@ impl EstimateUnit {
 }
 
 /// A project's rhythm (FEAT-121): whether it has sprints and releases, and their defaults.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Cadence {
     #[serde(default)]
     pub sprints: bool,
@@ -617,7 +610,7 @@ pub struct Cadence {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -775,8 +768,9 @@ impl Cadence {
 }
 
 /// Whether a failed gate stops the move or only reports.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Enforce {
     #[default]
@@ -791,8 +785,7 @@ impl Enforce {
 }
 
 /// Something that happens when an item enters a status.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     /// `kanbanr start` creates the item's branch here (where the project is a git repository).
@@ -811,8 +804,7 @@ impl Gate {
 }
 
 /// The entry criteria of one status. Every field is optional; an empty gate asks nothing.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Gate {
     /// What this stage is for, in a sentence — shown to the agent and in the monitor.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -858,7 +850,7 @@ pub struct Gate {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -981,8 +973,7 @@ pub fn default_no_op_states() -> Vec<String> {
 /// The path an item of one kind takes through a process (FTR-019): the stages it passes, what its
 /// first move asks, and the method parts that do not apply to it. A subset of the workflow's own
 /// stages in its own order, so no stage is invented and the board's columns do not change.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct KindPath {
     /// At least two statuses, no no-op status, none twice, in the workflow's order, the first the
     /// default state. Neighbours on the path may move to each other whatever `transitions` says.

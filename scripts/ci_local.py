@@ -42,10 +42,30 @@ PWSH = "mcr.microsoft.com/powershell:lts-7.4-ubuntu-22.04"
 
 LOCAL = "local"
 
+# make ci's build stage (MNT-027): the builder image's folder, beside the tree, holds the target
+# folder, the registry and the stage's output (the test archive, build.log, the refused log).
+BUILDER = TREE.parent / "builder"
+BUILD_TARGET = "x86_64-unknown-linux-gnu"
+ARCHIVE = BUILDER / "out" / "tests.tar.zst"
+# After the build stage every step runs under scripts/pipeline/refuse-compile.sh; each compile of a
+# workspace package it refused is one line here, `<step>\t<package>`.
+REFUSED_LOG = BUILDER / "out" / "refused.tsv"
+
+# A PLAN value: the build stage or the image stage covers the step, so it is neither run nor
+# listed as not verified (MNT-027).
+BUILT = "built"
+DEV_ONLY = ("the dev-profile tests run in the hosted run of every change; make ci runs the tests once, "
+            "in the release profile (MNT-027)")
+# The build stage runs right after this step; the hosted-conditions leg and the image stage after this job.
+BUILD_HOOK = ("ci.yml", "release-legs", "Build the web monitor")
+IMAGE_AFTER = ("ci.yml", "release-legs")
+HOSTED_AFTER = ("ci.yml", "release-legs")
+
 # Each run of a step in KEEP leaves its full output and JUnit report here, one folder a run, never
-# pruned: the raw data a test's durations are read from (MNT-010; FTR-058 captures them).
+# pruned: the raw data a test's durations are read from (MNT-010; FTR-058 captures them). The build
+# stage's build.log is kept beside them (MNT-027).
 RUNS = TREE.parent / "runs"
-KEEP = {("ci.yml", "rust", "Test")}
+KEEP = {("ci.yml", "release-legs", "Test the staged binary")}
 
 # What each repository variable (`vars.NAME`) reads as when make ci runs a step locally. An unset
 # variable reads as empty on GitHub too. ATTEST_RELEASE is on unless it is `false`, so the notes
@@ -58,6 +78,25 @@ LOCAL_VARS: dict[str, str] = {
 
 # workflow -> job -> step name -> LOCAL, or the reason it can only run on GitHub.
 PLAN: dict[str, dict[str, dict[str, str]]] = {
+    # deps.yml runs first: its MSRV check uses another toolchain, before the build stage (MNT-027).
+    # The dependency tier (MNT-007): what ci.yml's supply-chain job and TLS step ran, and the MSRV build.
+    "deps.yml": {
+        "supply-chain": {
+            "cargo deny (licences, bans, sources, advisories)": LOCAL,
+            "cargo audit (RustSec advisories, yanked crates)": LOCAL,
+            "npm audit (the monitor's production dependencies)": LOCAL,
+            "The supply-chain check's own tests pass": LOCAL,
+            "Builds are locked and installs are clean": LOCAL,
+            "The SBOMs build and are valid CycloneDX": LOCAL,
+        },
+        "tls-backend": {
+            "The CLI links a TLS backend": LOCAL,
+        },
+        "msrv": {
+            "Install build deps (Linux)": "installs system packages on the runner; the local toolchain builds the same code",
+            "The workspace builds on its declared rust-version": LOCAL,
+        },
+    },
     "ci.yml": {
         # MNT-024: whether an earlier run verified the tree, and the verdict over the run, are
         # questions for the hosted service's run and artifact records; make ci always runs.
@@ -69,28 +108,30 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "Check formatting": LOCAL,
             "Clippy": LOCAL,
             "Tests compare resolved paths": LOCAL,
-            "The published OpenAPI matches the code": LOCAL,
-            "Build stamp follows HEAD in a worktree": LOCAL,
+            # Run in the build stage, on the test build's example and archive (MNT-027).
+            "The published OpenAPI matches the code": BUILT,
+            "Build stamp follows HEAD in a worktree": BUILT,
         },
         "rust": {
             "Install build deps (Linux)": "installs system packages on the runner; the local toolchain builds the same code",
             "Install build deps (macOS)": "macOS runner",
             "Verify build deps (Windows)": "Windows runner",
-            "Build the monitor (web/dist)": LOCAL,
-            "Test": LOCAL,
-            "The run left a JUnit report with a time for every test": LOCAL,
+            "Build the monitor (web/dist)": DEV_ONLY,
+            "Test": DEV_ONLY,
+            "The run left a JUnit report with a time for every test": DEV_ONLY,
         },
-        # The Linux x64 release leg runs here as written: its tests run against the staged release
-        # build, as well as the rust job's tests against the dev build (MNT-024).
+        # The Linux x64 release leg runs here as written, around make ci's build stage: the build
+        # stage builds and stages the CLI with the release test archive, once, and the leg's tests
+        # run that archive against the staged binary (MNT-024, MNT-027).
         "release-legs": {
             "Install build deps (Linux)": "installs system packages on the runner; the local toolchain builds the same code",
             "Install build deps (macOS)": "macOS runner",
             "Verify build deps (Windows)": "Windows runner",
             "Build the web monitor": LOCAL,
-            "Build CLI": LOCAL,
+            "Build CLI": BUILT,
             "The binary names the commit it was built from": LOCAL,
             "Check the monitor is embedded, and compressed": LOCAL,
-            "Stage the binary": LOCAL,
+            "Stage the binary": BUILT,
             "Test the staged binary": LOCAL,
             "The run left a JUnit report with a time for every test": LOCAL,
             "The staged binary is the one the tests ran": LOCAL,
@@ -104,7 +145,10 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "Check the monitor bundle": LOCAL,
             "Stage the installers beside the binaries": LOCAL,
             "Build the SBOMs": LOCAL,
-            "The commit and its date, for the image's --version": "feeds the image build; checked below with the same values",
+            "The image is given the Linux release leg's tested binary": (
+                "unpacks the release leg's uploaded archive; make ci gives its image the build stage's staged binary"),
+            "The image's binary is the tested binary": (
+                "checks the image the release run builds; make ci checks its own image's binary the same way"),
             "Load the image from its archive": "loads the archive the release run's build writes; make ci checks the image it builds below",
             "The image's kanbanr is the released program (its commit, date and skill)": "checks the image the release run builds; run below on the image make ci builds",
             "The image reports a serving monitor healthy": "checks the image the release run builds; run below on the image make ci builds",
@@ -120,7 +164,8 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
         },
         "definition": {
             "Extract the definition from the PR body": "reads a pull request's body",
-            "Build the CLI": LOCAL,
+            "Build the CLI": ("its binary feeds only the pull-request definition check, which runs on GitHub; "
+                              "make ci builds the CLI once, in its build stage (MNT-027)"),
             "Check it against the bar": "checks the definition a pull request carries",
         },
         "web": {
@@ -222,24 +267,6 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "The installer's editor step does what it says": LOCAL,
         },
     },
-    # The dependency tier (MNT-007): what ci.yml's supply-chain job and TLS step ran, and the MSRV build.
-    "deps.yml": {
-        "supply-chain": {
-            "cargo deny (licences, bans, sources, advisories)": LOCAL,
-            "cargo audit (RustSec advisories, yanked crates)": LOCAL,
-            "npm audit (the monitor's production dependencies)": LOCAL,
-            "The supply-chain check's own tests pass": LOCAL,
-            "Builds are locked and installs are clean": LOCAL,
-            "The SBOMs build and are valid CycloneDX": LOCAL,
-        },
-        "tls-backend": {
-            "The CLI links a TLS backend": LOCAL,
-        },
-        "msrv": {
-            "Install build deps (Linux)": "installs system packages on the runner; the local toolchain builds the same code",
-            "The workspace builds on its declared rust-version": LOCAL,
-        },
-    },
     "codeql.yml": {
         "analyze": {
             "Code scanning is available": "asks GitHub whether the repository can take code-scanning results",
@@ -300,6 +327,12 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "The compose file validates in both modes": LOCAL,
         },
         "kind": {
+            "Install build deps (Linux)": "installs system packages on the runner; the local toolchain builds the same code",
+            # The image stage built kanbanr:e2e from the staged binary and checked it (MNT-027).
+            "Build the web monitor": BUILT,
+            "Build the CLI": BUILT,
+            "Stage the binary": BUILT,
+            "The image's binary is the built binary": BUILT,
             "Install kind and kubectl": "installs tools on the runner; make ci uses this machine's kind and kubectl",
             "The hosted site shows a pushed board change within one interval": LOCAL,
             "Mode (b) of the compose file serves a local board read-only": LOCAL,
@@ -428,6 +461,29 @@ def sh(cmd: list[str] | str, cwd: Path, env: dict[str, str] | None = None,
     return proc.returncode == 0, out
 
 
+# Whether the build stage has run: from then on every step runs under the refusal (MNT-027).
+build_stage_done = False
+
+
+def refusal_env(label: str) -> dict[str, str]:
+    """The step's name for the refusal's log once the build stage has run, else nothing."""
+    return {"KANBANR_GATE_STEP": label} if build_stage_done else {}
+
+
+def refused_compiles(log: Path) -> list[str]:
+    """One `compile after the build stage: <step>: <package>` per line of the refused log; none
+    when there is no log."""
+    if not log.is_file():
+        return []
+    found = []
+    for line in log.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        step, _, package = line.partition("\t")
+        found.append(f"compile after the build stage: {step}: {package}")
+    return found
+
+
 def keep_run(output: str, junit: Path, head: str, now: datetime, runs: Path = RUNS,
              suffix: str = "") -> Path:
     """Keep a test step's full output and its JUnit report in a new folder under `runs`.
@@ -472,6 +528,11 @@ def fresh_tree() -> None:
                     remove(grandchild)
         else:
             remove(child)
+    # The host no longer builds release trees: the build stage does, in the builder's own target
+    # folder (MNT-027). A stale copy here must not be read.
+    for stale in ("x86_64-unknown-linux-gnu", "release"):
+        if (TREE / "api" / "target" / stale).exists():
+            remove(TREE / "api" / "target" / stale)
     files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).split(b"\0")
     for rel in filter(None, files):
         src, dst = ROOT / rel.decode(), TREE / rel.decode()
@@ -521,9 +582,15 @@ def other_legs(job: dict) -> list[str]:
     return [leg for leg in legs if not leg.startswith("ubuntu-latest") and "x86_64-unknown-linux" not in leg]
 
 
+class BuildStageFailed(Exception):
+    """The build stage failed: every later stage needs its output, so the gate stops (MNT-027)."""
+
+
 def run_workflow_steps() -> None:
     version = workspace_version()
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    date = subprocess.check_output(["git", "log", "-1", "--format=%cd", "--date=short", head],
+                                   cwd=ROOT, text=True).strip()
     for wf_name, jobs_plan in PLAN.items():
         wf = yaml.safe_load((TREE / ".github/workflows" / wf_name).read_text())
         wf_env = {k: str(v) for k, v in (wf.get("env") or {}).items()}
@@ -536,8 +603,8 @@ def run_workflow_steps() -> None:
             # a release build then reported itself "-dirty" because a docs step had synced a file.
             # The build caches survive, as the runner's caches do.
             subprocess.run(["git", "checkout", "-q", "--", "."], cwd=TREE, check=True)
-            subprocess.run(["git", "clean", "-fdqx", "-e", "api/target", "-e", "web/node_modules"],
-                           cwd=TREE, check=True)
+            subprocess.run(["git", "clean", "-fdqx", "-e", "api/target", "-e", "web/node_modules",
+                            "-e", "api/staged"], cwd=TREE, check=True)
             job_env = {**wf_env, **{k: str(v) for k, v in (job.get("env") or {}).items()}}
             job_wd = ((job.get("defaults") or {}).get("run") or {}).get("working-directory")
             for step in job.get("steps", []):
@@ -553,6 +620,8 @@ def run_workflow_steps() -> None:
                 if decision is None:
                     say(label, False, "This step is not classified in scripts/ci_local.py PLAN: "
                         "mark it local, or give the reason it can only run on GitHub.")
+                    continue
+                if decision == BUILT:
                     continue
                 if decision != LOCAL:
                     not_verified.append(f"{label} — {decision}")
@@ -583,6 +652,7 @@ def run_workflow_steps() -> None:
                         "GITHUB_OUTPUT": f"{scratch}/output", "GITHUB_ENV": f"{scratch}/env",
                         "GITHUB_PATH": f"{scratch}/path", "GITHUB_STEP_SUMMARY": f"{scratch}/summary",
                         "RUNNER_TEMP": scratch,
+                        **refusal_env(label),
                     }
                     if step.get("shell") == "pwsh":
                         rel = wd.relative_to(TREE)
@@ -597,13 +667,19 @@ def run_workflow_steps() -> None:
                     try:
                         kept = keep_run(out, TREE / "api/target/nextest/default/junit.xml", head,
                                         datetime.now(timezone.utc))
+                        if (BUILDER / "out" / "build.log").is_file():
+                            shutil.copyfile(BUILDER / "out" / "build.log", kept / "build.log")
                         kept_folders.append(kept)
                         print(f"    kept: {kept}", flush=True)
                     except OSError as err:
                         print(f"    not kept: {err}", flush=True)
+                if (wf_name, job_id, name) == BUILD_HOOK and not build_stage(head):
+                    raise BuildStageFailed()
             if (wf_name, job_id) == HOSTED_AFTER:
-                # Before the next job's clean: web/dist and the test binaries are still the Test step's.
+                # Before the next job's clean: web/dist is still the leg's, and the archive is the build stage's.
                 hosted_conditions_leg(head)
+            if (wf_name, job_id) == IMAGE_AFTER:
+                image_stage(head, date)
             for name in plan:
                 if not any(s.get("name") == name for s in job.get("steps", [])):
                     say(f"{wf_name} {job_id}: {name}", False,
@@ -725,14 +801,69 @@ def vars_are_variables() -> None:
         + " — create it with `gh variable set NAME --body …` and delete the secret")
 
 
-def image_build_command(sha: str, date: str, refresh: str) -> list[str]:
-    """The local release image build. --pull takes the registry's current base image, and the
-    refresh argument (declared before the Dockerfile's apt-get upgrade layer) changes every run, so
-    that layer is never taken from the cache and hides a fixable finding (MNT-006)."""
-    return ["docker", "build", "--pull", "-q", "-f", "docker/Dockerfile", "-t", "kanbanr:ci-local",
-            "--build-arg", f"KANBANR_GIT_SHA={sha}",
-            "--build-arg", f"KANBANR_BUILD_DATE={date}",
-            "--build-arg", f"KANBANR_APT_REFRESH={refresh}", "."]
+def image_build_command(context: Path, refresh: str) -> list[str]:
+    """The local release image build, from the folder holding the tested binary (MNT-027). --pull
+    takes the registry's current base image, and the refresh argument (declared before the
+    Dockerfile's apt-get upgrade layer) changes every run, so that layer is never taken from the
+    cache and hides a fixable finding (MNT-006). Tagged for the image checks and the deploy e2e."""
+    return ["docker", "build", "--pull", "-q", "-f", str(TREE / "docker/Dockerfile"),
+            "-t", "kanbanr:ci-local", "-t", "kanbanr:e2e",
+            "--build-arg", f"KANBANR_APT_REFRESH={refresh}", str(context)]
+
+
+BUILD_STAGE = "build stage: the CLI and the release test executables, compiled once in the builder image (MNT-027)"
+
+
+def build_stage(head: str) -> bool:
+    """Compile the Linux release CLI and the release test archive once, in the pinned builder
+    image (scripts/pipeline/builder.sh gate), and say its checks. On success every later step runs
+    the archive and the staged binary, under the refusal (MNT-027)."""
+    global build_stage_done
+    _, date = sh(["git", "log", "-1", "--format=%cd", "--date=short", head], ROOT)
+    env = {**os.environ, "CARGO_BUILD_JOBS": build_jobs(), "KANBANR_GIT_SHA": head,
+           "KANBANR_BUILD_DATE": date.strip(), "KANBANR_CI_MEMORY_MAX": memory_cap(),
+           "KANBANR_BUILDER_DIR": str(BUILDER)}
+    started = datetime.now(timezone.utc)
+    ok, out = sh(["sh", "scripts/pipeline/builder.sh", "gate"], TREE, env, heavy=True)
+    seconds = (datetime.now(timezone.utc) - started).total_seconds()
+    out_dir = BUILDER / "out"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "build.log").write_text(out, encoding="utf-8")
+    missing = [str(path) for path in (TREE / "api/staged/kanbanr", TREE / "api/staged/kanbanr.sha256", ARCHIVE)
+               if not path.is_file()]
+    passed = ok and not missing
+    say(BUILD_STAGE, passed, out + "".join(f"\nmissing: {m}" for m in missing))
+    print(f"    wall time: {seconds:.0f} s; log: {out_dir / 'build.log'}", flush=True)
+    checks = out_dir / "checks.tsv"
+    if checks.is_file():
+        for row in checks.read_text(encoding="utf-8").splitlines():
+            label, _, rest = row.partition("\t")
+            rc, _, log = rest.partition("\t")
+            text = Path(log).read_text(encoding="utf-8", errors="replace") if log and Path(log).is_file() else ""
+            say(label, rc.strip() == "0", text)
+    if passed:
+        REFUSED_LOG.write_text("")
+        os.environ["KANBANR_TEST_ARCHIVE"] = str(ARCHIVE)
+        os.environ["KANBANR_IMAGE_BUILT"] = "1"
+        os.environ["RUSTC_WORKSPACE_WRAPPER"] = str(TREE / "scripts/pipeline/refuse-compile.sh")
+        os.environ["KANBANR_REFUSED_LOG"] = str(REFUSED_LOG)
+        build_stage_done = True
+    return passed
+
+
+def image_stage(head: str, date: str) -> bool:
+    """Build the release image from the staged binary, then prove its kanbanr is that binary by
+    digest (MNT-027). The image is tagged kanbanr:ci-local and kanbanr:e2e."""
+    problem = dockerfile_refreshes_packages()
+    say("release image: the package layer is refreshed on every local build (MNT-006)", problem is None,
+        problem or "")
+    ok, out = sh(image_build_command(TREE / "api/staged", refresh_token()), TREE, heavy=True)
+    say("release image: docker/Dockerfile copies the tested binary in, package layer refreshed", ok, out)
+    record = TREE / "api/staged/kanbanr.sha256"
+    want = record.read_text(encoding="utf-8").strip() if record.is_file() else ""
+    checked, out = sh([str(TREE / "scripts/pipeline/image-binary.sh"), "check", "kanbanr:ci-local", want], TREE)
+    say("release image: its kanbanr is the binary the tests ran (sha256)", checked, out)
+    return ok and checked
 
 
 def refresh_token() -> str:
@@ -771,14 +902,11 @@ def uses_equivalents() -> None:
     ok, out = sh(["mdbook", "--version"], TREE)
     say(f"docs: mdbook is the pinned {want['MDBOOK_VERSION']}", ok and want["MDBOOK_VERSION"] in out, out)
     verify_install_script()
-    _, sha = sh(["git", "rev-parse", "HEAD"], TREE)
-    _, date = sh(["git", "log", "-1", "--format=%cd", "--date=short"], TREE)
-    problem = dockerfile_refreshes_packages()
-    say("release image: the package layer is refreshed on every local build (MNT-006)", problem is None,
-        problem or "")
-    ok, out = sh(image_build_command(sha.strip(), date.strip(), refresh_token()), TREE, heavy=True)
-    say("release image: docker/Dockerfile builds, package layer refreshed (ci.yml release-extras' build, without the archive)", ok, out)
-    ok, out = sh([str(TREE / "scripts/check-image.sh"), "kanbanr:ci-local"], TREE)
+    # The image stage built kanbanr:ci-local from the staged binary (MNT-027); the binary names the
+    # source commit, which the tree's own repository does not hold, so commit and date are given.
+    _, sha = sh(["git", "rev-parse", "HEAD"], ROOT)
+    _, date = sh(["git", "log", "-1", "--format=%cd", "--date=short", sha.strip()], ROOT)
+    ok, out = sh([str(TREE / "scripts/check-image.sh"), "kanbanr:ci-local", sha.strip(), date.strip()], TREE)
     say("release image: its kanbanr names its commit and date, and carries the repository's skill", ok, out)
     ok, out = sh([str(TREE / "scripts/check-image-health.sh"), "kanbanr:ci-local"], TREE)
     say("release image: a serving monitor reports healthy (its own HEALTHCHECK)", ok, out)
@@ -1036,11 +1164,13 @@ def unittest_by_name(file: str) -> list[str]:
 
 
 HOSTED = "hosted conditions: the Rust tests"
-HOSTED_AFTER = ("ci.yml", "rust")  # the job whose Test step the leg repeats
 
 
 def hosted_conditions_leg(head: str) -> None:
     """Run the Rust tests once more under a hosted runner's conditions (FTR-124).
+
+    After the build stage it runs the build stage's archive (KANBANR_TEST_ARCHIVE, in the
+    environment) against the staged binary, under the refusal: it builds nothing (MNT-027).
 
     scripts/hosted-conditions.sh gives scripts/test.sh four CPUs, core.autocrlf = true, no git
     identity and a temporary folder behind a symbolic link, in the clean tree, under the build lock
@@ -1057,7 +1187,8 @@ def hosted_conditions_leg(head: str) -> None:
     wf = yaml.safe_load((TREE / ".github/workflows/ci.yml").read_text())
     env = {**os.environ, "CARGO_BUILD_JOBS": build_jobs(),
            **{k: str(v) for k, v in (wf.get("env") or {}).items()},
-           "CI": "true", "KANBANR_NEXTEST_PROFILE": "hosted"}
+           "CI": "true", "KANBANR_NEXTEST_PROFILE": "hosted",
+           "KANBANR_TEST_BIN": str(TREE / "api/staged/kanbanr"), **refusal_env(HOSTED)}
     cmd = heavy(["sh", "scripts/hosted-conditions.sh", "scripts/test.sh"], env)
     if str(LOCK) in cmd or under_queue(env):
         env = {**env, LOCK_HELD: "1"}
@@ -1100,8 +1231,20 @@ def main(argv: list[str] | None = None) -> int:
     say("make ci: the privacy scan lists what a public board would show (MNT-012)", ok, out)
     fresh_tree()
     lint_workflows()
-    run_workflow_steps()
+    try:
+        run_workflow_steps()
+    except BuildStageFailed:
+        failed = [name for name, ok, _ in results if not ok]
+        record_gate(False, failed)
+        log = BUILDER / "out" / "build.log"
+        tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-40:] if log.is_file() else []
+        print("\nThe build stage failed; every later stage needs its output, so make ci stops here (MNT-027).")
+        print("\n".join("    " + line for line in tail))
+        return 1
     uses_equivalents()
+    for refused in refused_compiles(REFUSED_LOG):
+        say(refused, False, "a step compiled a workspace package after the build stage, which compiles "
+            "every unit once (MNT-027); scripts/pipeline/refuse-compile.sh refused it")
     if board_before is None:
         not_verified.append("the real board stayed untouched: no board found for this checkout")
     else:

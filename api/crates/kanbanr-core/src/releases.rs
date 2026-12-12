@@ -24,8 +24,9 @@ use std::path::{Path, PathBuf};
 
 const RELEASES_FILE: &str = "releases.yaml";
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum ReleaseState {
     #[default]
@@ -34,12 +35,8 @@ pub enum ReleaseState {
 }
 
 /// A planned item that did not ship, and where it went.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(
-    feature = "schema",
-    derive(schemars::JsonSchema),
-    schemars(rename = "ReleaseCarry")
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "ReleaseCarry")]
 pub struct Carry {
     pub code: String,
     /// The release it moved to, or `unplanned`.
@@ -49,8 +46,7 @@ pub struct Carry {
     pub why: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Release {
     pub version: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -125,7 +121,7 @@ pub struct Release {
     /// Keys this version does not know, kept and written back unchanged, so an older binary never
     /// deletes what a newer one recorded (as `Cadence` does, FEAT-151).
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
@@ -147,8 +143,7 @@ impl Release {
 
 /// One move of a release between stages: where to, who moved it, and when (FEAT-183). A move back
 /// carries the reason it was made.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct StageChange {
     pub stage: String,
     pub by: String,
@@ -173,14 +168,13 @@ pub struct StageChange {
     pub undoes: String,
     /// Keys this version does not know, kept and written back unchanged (FEAT-151).
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// A release with what it holds and how much of that is finished, as the monitor shows it
 /// (FEAT-138). Derived, never stored.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct ReleaseReport {
     #[serde(flatten)]
     pub release: Release,
@@ -304,8 +298,7 @@ pub fn report_all(store: &Store, id: &str) -> Result<Vec<ReleaseReport>> {
 
 /// The Releases page's tab a release falls in (FTR-041). The route names them `current`,
 /// `planned` and `past`; the page labels `past` as Released.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Scope {
     /// At a stage and not yet shipped: a candidate, on main, tagged and waiting for its workflow
@@ -331,8 +324,7 @@ pub fn scope_of(r: &Release) -> Scope {
 
 /// How many releases each tab holds, and the tab the page opens on (FTR-041). Derived from
 /// `releases.yaml` alone.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ReleasesSummary {
     pub current: usize,
     pub planned: usize,
@@ -380,8 +372,7 @@ pub fn slice(store: &Store, id: &str, scope: Scope) -> Result<Vec<ReleaseReport>
 }
 
 /// One row of a release's item table (FTR-041). Derived, never stored.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ReleaseItemRow {
     pub code: String,
     pub title: String,
@@ -1369,8 +1360,7 @@ pub fn tag_release(
 }
 
 /// A release returned to its first stage by a merge (DEF-031).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct SentBack {
     pub version: String,
     pub from: String,
@@ -1419,8 +1409,7 @@ pub fn returned_steps(cadence: &Cadence, version: &str) -> Vec<String> {
 
 /// A release sent back by a merge that has not been cut yet, as the plan shows it (DEF-031).
 /// Derived, never stored.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Returned {
     /// The item whose merge sent it back.
     pub item: String,
@@ -1641,8 +1630,7 @@ fn ship_release(
 }
 
 /// What a cut would do with one planned item, worked out without writing anything (FEAT-183).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct CutPreview {
     pub code: String,
     /// It ships; otherwise it is carried over, for `why`.
@@ -1756,8 +1744,7 @@ pub struct Prepared {
 }
 
 /// One commit, as a list shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct CommitLine {
     pub sha: String,
     pub subject: String,
@@ -1784,8 +1771,7 @@ pub enum Fetch {
 }
 
 /// One condition of a stage entered or passed, and whether it holds (FEAT-212).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct PlanCondition {
     pub check: ReleaseCheck,
     /// The stage that requires it.
@@ -1807,8 +1793,7 @@ pub struct PlanCondition {
 }
 
 /// One step a promotion takes, and what it will do (FEAT-212).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct PlanStep {
     pub action: ReleaseAction,
     /// The stage whose entry does it.
@@ -1823,8 +1808,7 @@ pub struct PlanStep {
 }
 
 /// The remote-tracking branch `pushed` was judged against, and whether it was fetched first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct OriginState {
     pub tracking: String,
     pub fetched: bool,
@@ -1834,8 +1818,7 @@ pub struct OriginState {
 
 /// What promoting a release would do, worked out with nothing changed (FEAT-212): what the button
 /// says, each step and condition, and — for the cut — what ships.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ReleasePlan {
     pub version: String,
     /// The stage it is at; empty when it has none yet.
@@ -1896,8 +1879,7 @@ pub struct ReleasePlan {
 
 /// Entering the stage the release is at again, when that would redo something (DEF-057): what the
 /// second button says, what it would do, and whether it can go. Derived, never stored.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct AgainOffer {
     /// The stage entered again: `plan.from`.
     pub stage: String,
@@ -1911,8 +1893,7 @@ pub struct AgainOffer {
 }
 
 /// The newest result recorded for a release's tag (FTR-026), read from the board only.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct TagResult {
     /// The commit the tag names.
     pub commit: String,
@@ -3924,8 +3905,7 @@ fn work_out(
 
 /// A shipping requirement whose tests have none green (DEF-043): what the cut asks the person to
 /// accept, and what the notes name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Untested {
     pub code: String,
     pub requirement: String,
@@ -4938,8 +4918,7 @@ pub fn promote_with(
 }
 
 /// What `release undo` did (DEF-034).
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct Undone {
     pub release: Release,
     /// The change pushed: `stage` is where the release is now, `undoes` the stage it undid.
@@ -5487,8 +5466,7 @@ fn draft_codes(
 
 /// A release's notes as they are on its release branch (FEAT-216): where they are, what they say,
 /// and whether they can still be edited. Derived, never stored.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ReleaseNotes {
     pub version: String,
     /// The release branch, `release/<V>`.

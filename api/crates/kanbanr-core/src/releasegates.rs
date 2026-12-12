@@ -17,8 +17,9 @@ use std::collections::BTreeMap;
 
 /// What entering a release stage does. The order of the variants is the order a promotion applies
 /// them in, whichever stages hold them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum ReleaseAction {
     /// Make `release/<V>` from the line of integration, without checking it out.
@@ -80,8 +81,9 @@ impl<'de> Deserialize<'de> for ReleaseAction {
 }
 
 /// A condition a release stage can require before a release enters it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum ReleaseCheck {
     /// Nothing planned into the release would be carried over by the cut.
@@ -203,8 +205,7 @@ impl<'de> Deserialize<'de> for ReleaseCheck {
 
 /// One release stage's rules: what it is for, what must hold to enter it, and what entering it
 /// does.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ReleaseGate {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub purpose: String,
@@ -222,25 +223,23 @@ pub struct ReleaseGate {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gates: Vec<StageGate>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// One gate a release stage requires because a baseline entry promised it (FTR-033): `gate` is a
 /// gate name as `kanbanr gate record` takes it, `from` the entry (`B-007`).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct StageGate {
     pub gate: String,
     pub from: String,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// A file whose version `prepare` sets.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct VersionFile {
     /// Relative to the repository root.
     pub path: String,
@@ -249,26 +248,24 @@ pub struct VersionFile {
     #[serde(rename = "match", default, skip_serializing_if = "Option::is_none")]
     pub pattern: Option<String>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// Where the notes draft is listed: `entry` goes directly below the first line equal to `after`.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct NotesListing {
     pub path: String,
     pub after: String,
     pub entry: String,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// What the `prepare` action writes onto `release/<V>`. Empty by default: `prepare` is then a
 /// no-op the plan names.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ReleasePrepare {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub version_files: Vec<VersionFile>,
@@ -282,7 +279,7 @@ pub struct ReleasePrepare {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes_listings: Vec<NotesListing>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
@@ -302,8 +299,7 @@ impl ReleasePrepare {
 }
 
 /// A release stage with the gate in force, as `release stages` and the monitor show it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct ReleaseStageView {
     pub name: String,
     #[serde(skip_serializing_if = "String::is_empty")]

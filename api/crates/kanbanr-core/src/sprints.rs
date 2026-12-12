@@ -18,8 +18,9 @@ use std::path::PathBuf;
 const SPRINTS_FILE: &str = "sprints.yaml";
 
 /// Where a sprint is in its life.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum SprintState {
     #[default]
@@ -29,20 +30,15 @@ pub enum SprintState {
 }
 
 /// An item that left a sprint unfinished, and where it went.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(
-    feature = "schema",
-    derive(schemars::JsonSchema),
-    schemars(rename = "SprintCarry")
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "SprintCarry")]
 pub struct Carry {
     pub code: String,
     /// The sprint it moved to, or `backlog`.
     pub to: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Sprint {
     pub code: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -83,7 +79,7 @@ pub struct Sprint {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -698,16 +694,14 @@ fn finished_on(project: &Project, f: &FeatureItem) -> Option<time::Date> {
 }
 
 /// One day of a burndown: what was still to do at the end of it.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct BurndownDay {
     pub date: String,
     pub remaining: f64,
 }
 
 /// A sprint as a report: its record, what it holds, and how it burned down.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct SprintReport {
     #[serde(flatten)]
     pub sprint: Sprint,

@@ -12,6 +12,7 @@ All notable changes to kanbanr are documented here. The format follows
 
 ### Changed
 
+- `make ci` compiles once: a build stage in the pinned builder image (`docker/builder.Dockerfile`) builds the release CLI and the test executables in one invocation, every later test step runs that build, and a later compile of a workspace package fails the gate by step and package. The tests run locally in the release profile only; the dev-profile tests stay in the hosted run. The image compiles nothing: `docker/Dockerfile` copies in the binary built and tested before it, and every image build checks that the binary inside has the tested binary's sha256. `kanbanr-core`'s `schema` feature is gone (the JSON Schema derives are always on) and the third-party features the tests turn on are aligned, so the shipped and tested builds are the same; the Linux x64 release binary grows by 473,008 bytes (about 1%), from 49,094,864 to 49,567,872, the two measured in different build environments (MNT-027).
 - The pinned Rust toolchain is 1.99.0 in `rust-toolchain.toml`, every workflow and the container builder image; the declared minimum stays 1.89 (MNT-026).
 
 ### Fixed

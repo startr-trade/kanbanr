@@ -792,8 +792,7 @@ fn build_query(project: Option<&str>, query: Option<&str>) -> crate::query::Quer
 // ---- project summaries (mirrors the server's home-tile shape, sans user filtering) ----------
 
 /// One project on the board, as the home page lists it: `GET /projects`.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct ProjectSummary {
     pub id: String,
     /// The project's name; its id when it has none.

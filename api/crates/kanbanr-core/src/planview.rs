@@ -35,8 +35,7 @@ const PLANNED_CAP: i64 = 365;
 const PAST_SPAN: i64 = 91;
 
 /// The counts per tab and the tab the page opens on (FTR-043 R-1).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct PlanSummary {
     pub current: usize,
     pub planned: usize,
@@ -48,8 +47,7 @@ pub struct PlanSummary {
 }
 
 /// A span drawn on a lane: a sprint's dates, or a milestone's reach.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct PlanBand {
     pub from: String,
     pub to: String,
@@ -63,8 +61,7 @@ pub struct PlanBand {
 
 /// A point on a lane: a release's target or ship date (`diamond`), or one of its stage changes
 /// (`dot`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct PlanMark {
     pub at: String,
     pub label: String,
@@ -73,8 +70,7 @@ pub struct PlanMark {
 }
 
 /// One row of the Plan page: a sprint, a release or a milestone.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct PlanLane {
     /// `sprint:SP-004`, `release:v0.8.0` or `milestone:MS-004`: the row's id in the URL.
     pub key: String,
@@ -105,8 +101,7 @@ pub struct PlanLane {
 }
 
 /// One tab of the Plan page: its timeline's span and its rows.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct PlanSlice {
     pub scope: Scope,
     pub today: String,
@@ -665,8 +660,7 @@ pub fn place(
 }
 
 /// One item in an opened row, placed on the row's timeline by [`place`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct PlacedItem {
     pub code: String,
     pub title: String,
@@ -683,8 +677,7 @@ pub struct PlacedItem {
 }
 
 /// An opened row's body: its items placed, a milestone's items by status, and what it carried out.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct RowBody {
     pub key: String,
     pub items: Vec<PlacedItem>,
@@ -825,8 +818,7 @@ pub fn row(store: &Store, p: &str, key: &str, _today: Date) -> Result<RowBody> {
 }
 
 /// One project's row on the portfolio's timeline (FTR-043 R-7).
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct PortfolioLane {
     pub project: String,
     /// The project's name, else its id.
@@ -839,8 +831,7 @@ pub struct PortfolioLane {
 
 /// The portfolio's timeline: its span and one lane per project, so the web never works out the
 /// window (the coordinator, 17 Nov 2026).
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct PortfolioPlan {
     /// The Current tab's window over the running sprints the lanes draw, `YYYY-MM-DD` (UTC).
     pub from: String,

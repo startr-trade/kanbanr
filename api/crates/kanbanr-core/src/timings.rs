@@ -22,8 +22,7 @@ pub const FOLDER: &str = "timings";
 pub const TIMINGS_WINDOW: usize = 50;
 
 /// One timed tracked test in a run.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct TimingRow {
     #[serde(default)]
     pub code: String,
@@ -42,13 +41,12 @@ pub struct TimingRow {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
 /// One captured run: when its batch applied, the project revision it ran at, and its timed rows.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct TimingRun {
     /// RFC 3339, UTC.
     #[serde(default)]
@@ -64,7 +62,7 @@ pub struct TimingRun {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 
@@ -307,8 +305,7 @@ pub fn runs_since(store: &Store, id: &str, baseline: Option<&Baseline>) -> Resul
 }
 
 /// One test's last duration, as `GET /projects/{p}/timings` lists it.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct LastTiming {
     pub code: String,
     pub requirement: String,
@@ -321,8 +318,7 @@ pub struct LastTiming {
 
 /// The answer of `GET /projects/{p}/timings`: each test's last duration, by code, requirement and
 /// test name.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct TimingsView {
     pub tests: Vec<LastTiming>,
 }
@@ -391,8 +387,7 @@ pub fn report_read(store: &Store, id: &str, top: usize) -> Result<TimingReport> 
 pub const MAX_TOP: usize = 100;
 
 /// The release the report compares with: the newest shipped one.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct Baseline {
     pub version: String,
     /// RFC 3339, UTC.
@@ -400,8 +395,7 @@ pub struct Baseline {
 }
 
 /// A test among the slowest, by its last duration.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct SlowRow {
     pub code: String,
     pub requirement: String,
@@ -412,8 +406,7 @@ pub struct SlowRow {
 }
 
 /// A test whose time grew since the baseline.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct SlowingRow {
     pub code: String,
     pub requirement: String,
@@ -427,8 +420,7 @@ pub struct SlowingRow {
 
 /// The slowest tests and those that slowed most since the last shipped release, derived from the
 /// kept runs only.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, schemars::JsonSchema)]
 pub struct TimingReport {
     /// How many kept runs it was derived from.
     pub runs: usize,

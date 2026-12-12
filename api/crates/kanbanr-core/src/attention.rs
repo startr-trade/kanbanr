@@ -18,8 +18,7 @@ use serde::Serialize;
 use std::path::Path;
 
 /// Everything waiting, and how many of it are the person's own decisions.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Attention {
     /// The sum of the counts of the lines that are the person's (`yours`).
     pub total: usize,
@@ -38,8 +37,7 @@ pub const ENDING_SOON_HOURS: i64 = 72;
 pub const DECIDED_MAX: usize = 50;
 
 /// Needs you in delegated (autonomous) mode: what the agent decided and holds (DEF-104).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct DelegatedAttention {
     /// The delegations in force, in file order.
     pub in_force: Vec<String>,
@@ -54,8 +52,7 @@ pub struct DelegatedAttention {
 }
 
 /// What one delegation in force still holds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct DelegationHold {
     pub delegation: String,
     pub until: String,
@@ -64,8 +61,7 @@ pub struct DelegationHold {
     pub verdicts: Vec<HeldCount>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct HeldCount {
     /// `approve`, `ratify` or `signoff:<name>`.
     pub verdict: String,
@@ -73,8 +69,7 @@ pub struct HeldCount {
 }
 
 /// A delegation that ends soon, or just ended, and how many decisions return to the person.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct DelegationEnding {
     pub delegation: String,
     /// `granted` (ends soon), `ended` or `revoked`.
@@ -187,8 +182,7 @@ pub(crate) fn delegated_attention(
 }
 
 /// One kind of thing waiting, counted, with where to see it or what to ask your agent.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct AttentionLine {
     /// A review group's key, as the Review page names it, or `planning`, `release`, `red-tests`,
     /// `doctor-errors`, `git-doctor`, `retro-due`, or `read-error` for a source that could not be
@@ -211,8 +205,7 @@ pub struct AttentionLine {
 }
 
 /// Where a line is shown in the drawer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Section {
     Decisions,

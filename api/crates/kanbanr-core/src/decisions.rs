@@ -27,8 +27,9 @@ pub const MAX_DELEGATION_DAYS: i64 = 90;
 pub const DEFAULT_DELEGATION_DAYS: i64 = 14;
 
 /// Where a project's decisions are taken.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
     /// On the monitor, by the person: today's behaviour, and the default.
@@ -61,8 +62,7 @@ impl Mode {
 }
 
 /// Who did something, when, and from where; a grant also pins the revision it granted.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Stamp {
     pub by: String,
     pub at: String,
@@ -72,13 +72,12 @@ pub struct Stamp {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub reason: String,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// One entry of the mode history.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ModeChange {
     pub mode: Mode,
     pub by: String,
@@ -87,13 +86,12 @@ pub struct ModeChange {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub reason: String,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// What a delegation is in, at a moment.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum DelegationState {
     Proposed,
@@ -115,8 +113,7 @@ impl DelegationState {
 
 /// A delegation: the verdicts Claude may take, on which items, until when. Never edited once
 /// proposed; a wider or longer one is a new proposal.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Delegation {
     pub id: String,
     /// `approve`, `ratify` or `signoff:<name>`.
@@ -146,13 +143,12 @@ pub struct Delegation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revoked: Option<Stamp>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// A person's review of one delegated decision.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Review {
     /// `<CODE>/<approve|ratify|signoff>/<name or ->/<record at>`.
     pub decision: String,
@@ -164,12 +160,11 @@ pub struct Review {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub reason: String,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum ReviewVerdict {
     Kept,
@@ -177,8 +172,7 @@ pub enum ReviewVerdict {
 }
 
 /// The whole `decisions.yaml`.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Decisions {
     #[serde(default)]
     pub modes: Vec<ModeChange>,
@@ -187,7 +181,7 @@ pub struct Decisions {
     #[serde(default)]
     pub reviews: Vec<Review>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
@@ -657,8 +651,7 @@ pub(crate) fn authorize(
 }
 
 /// What a new delegation asks for.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct NewDelegation {
     #[serde(default)]
     pub verdicts: Vec<String>,
@@ -1095,8 +1088,7 @@ pub fn revoke(
 }
 
 /// A decision waiting for someone, and where.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Place {
     Monitor,
@@ -1104,8 +1096,7 @@ pub enum Place {
     Delegated,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Waiting {
     pub code: String,
     pub what: String,
@@ -1117,8 +1108,7 @@ pub struct Waiting {
 }
 
 /// The answer to a mode change.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ModeChanged {
     pub mode: Mode,
     /// The mode already stood, so nothing was recorded. Absent when it was recorded, so the write
@@ -1381,8 +1371,7 @@ fn waiting_in(
 }
 
 /// A delegation with where it stands now.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct DelegationView {
     #[serde(flatten)]
     pub delegation: Delegation,
@@ -1414,8 +1403,7 @@ pub struct DelegationView {
 
 /// `GET /projects/{p}/decisions`: the mode and its history, every delegation, the delegated
 /// decisions to review, and what waits for a decision where.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct DecisionsView {
     pub mode: Mode,
     pub modes: Vec<ModeChange>,
@@ -1549,8 +1537,7 @@ fn parts_of(
 }
 
 /// A delegated decision waiting for the person to keep or undo it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct DelegatedDecision {
     /// `<CODE>/<approve|ratify|signoff>/<name or ->/<record at>`.
     pub decision: String,

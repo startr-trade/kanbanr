@@ -30,8 +30,7 @@ pub const ACTIVITY: usize = 8;
 const TITLE_CUT: usize = 60;
 
 /// The whole Overview of one project.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Overview {
     pub project: String,
     /// The board's HEAD commit the numbers were read at; empty when the board has no commit.
@@ -54,8 +53,7 @@ pub struct Overview {
 }
 
 /// What is happening now: the running sprint, the releases in flight, the milestones under way.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Now {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sprint: Option<SprintNow>,
@@ -66,8 +64,7 @@ pub struct Now {
 }
 
 /// The running sprint.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct SprintNow {
     pub code: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -85,8 +82,7 @@ pub struct SprintNow {
 }
 
 /// A release in flight, as a stage stepper.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ReleaseNow {
     pub version: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -102,8 +98,7 @@ pub struct ReleaseNow {
 }
 
 /// One stage of a release: done (with when and by whom, where recorded), current, or next.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct StepFact {
     pub key: String,
     pub label: String,
@@ -116,8 +111,7 @@ pub struct StepFact {
 }
 
 /// A milestone under way.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct MilestoneNow {
     pub code: String,
     pub name: String,
@@ -126,8 +120,7 @@ pub struct MilestoneNow {
 }
 
 /// How much the board holds.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Holds {
     pub items: ItemCounts,
     pub requirements: RequirementCounts,
@@ -139,8 +132,7 @@ pub struct Holds {
 }
 
 /// Items by kind, as recorded: lower-cased and trimmed, no kind mapped onto another.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ItemCounts {
     pub total: usize,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -150,8 +142,7 @@ pub struct ItemCounts {
 }
 
 /// Requirements by kind, EARS pattern and ISO 25010 tagging.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct RequirementCounts {
     pub total: usize,
     pub functional: usize,
@@ -165,8 +156,7 @@ pub struct RequirementCounts {
 }
 
 /// Tests by state (`planned`, `red`, `green`) and kind (`none` when no kind is named).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct TestCounts {
     pub total: usize,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -176,8 +166,7 @@ pub struct TestCounts {
 }
 
 /// Requirement coverage, as the flow report counts it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct CoverageCounts {
     pub proven: usize,
     pub total: usize,
@@ -188,8 +177,7 @@ pub struct CoverageCounts {
 }
 
 /// Flow, as the flow report counts it.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct FlowCounts {
     pub completed: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -202,8 +190,7 @@ pub struct FlowCounts {
 }
 
 /// Architecture records.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ArchCounts {
     /// ADRs by status.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -215,8 +202,7 @@ pub struct ArchCounts {
 }
 
 /// Other records.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct RecordCounts {
     /// Board docs under `retros/`.
     pub retros: usize,
@@ -227,8 +213,7 @@ pub struct RecordCounts {
 }
 
 /// One charter goal, with the work serving it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct GoalFacts {
     pub id: String,
     /// The goal's statement.
@@ -240,8 +225,7 @@ pub struct GoalFacts {
 }
 
 /// One recent decision, in words.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Recent {
     pub at: String,
     /// `adr`, `approval`, `signoff`, `ratify`, `release-stage` or `shipped`.
@@ -258,8 +242,7 @@ pub struct Recent {
 }
 
 /// One activity entry, in plain words.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ActivityLine {
     pub at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

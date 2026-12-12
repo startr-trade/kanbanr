@@ -24,6 +24,12 @@ concurrency:
 permissions:
   contents: read
 
+# The kind job compiles the CLI: one-shot builds, no debug info (the shared Rust CI practices).
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
 jobs:
   static:
     runs-on: ubuntu-24.04
@@ -39,23 +45,53 @@ jobs:
       - name: The compose file validates in both modes
         run: deploy/tests/compose-config.sh
 
+  # The image is given a binary built before it (MNT-027): the CLI is built and staged here, and
+  # docker/Dockerfile copies it in. make ci gives these steps the image its image stage built.
   kind:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          # rust-toolchain.toml's channel, named here too (test_pipeline_practices.Toolchain).
+          toolchain: "1.99.0"
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: "api"
+          shared-key: deploy-e2e
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Vendored libgit2 + OpenSSL build deps (compiled from source).
+      - name: Install build deps (Linux)
+        run: sudo apt-get update && sudo apt-get install -y cmake make perl gcc
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+      # The monitor is baked into the binary (FEAT-084), so the web build comes first.
+      - name: Build the web monitor
+        run: cd web && npm ci && npm run build
+      - name: Build the CLI
+        env:
+          KANBANR_GIT_SHA: ${{ github.sha }}
+        run: cd api && cargo build --locked --release -p kanbanr-cli --target x86_64-unknown-linux-gnu
+      - name: Stage the binary
+        run: scripts/pipeline/stage-binary.sh stage x86_64-unknown-linux-gnu
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the image the site runs
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
+          context: api/staged
           file: docker/Dockerfile
           push: false
           load: true
           tags: kanbanr:e2e
           cache-from: type=gha,scope=deploy-e2e
           cache-to: type=gha,scope=deploy-e2e,mode=max
+          build-args: |
+            KANBANR_APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+      - name: The image's binary is the built binary
+        run: scripts/pipeline/image-binary.sh check kanbanr:e2e "$(cat api/staged/kanbanr.sha256)"
       - name: Install kind and kubectl
         run: deploy/tests/lib.sh install-tools
       - name: The hosted site shows a pushed board change within one interval

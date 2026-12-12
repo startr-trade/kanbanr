@@ -17,8 +17,7 @@ use serde::{Deserialize, Serialize};
 
 /// A condition an item can be checked against. The vocabulary is closed on purpose: a workflow can
 /// only require what kanbanr knows how to evaluate from the board.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Check {
     /// The item has a definition at all.
@@ -210,8 +209,7 @@ impl Check {
 /// One condition a gate can name: a check, or the Zachman check narrowed to some columns
 /// (`{zachman: [what, who, why]}`), which is how a process asks for the six dimensions a stage at a
 /// time rather than all at once.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum Condition {
     Check(Check),
@@ -831,8 +829,7 @@ fn docs_cover_gaps(
 }
 
 /// What moving an item on to one next status would ask, and what it still lacks (FEAT-117).
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct NextGate {
     pub status: String,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -856,14 +853,13 @@ pub struct NextGate {
     pub checks: Vec<CheckTally>,
     /// What `docs-folded` was judged against, when it was asked (not serialized).
     #[serde(skip)]
-    #[cfg_attr(feature = "schema", schemars(skip))]
+    #[schemars(skip)]
     pub docs_built: Option<crate::docsbuilt::DocsBuilt>,
 }
 
 /// What one item is missing, and what its next stage asks (FEAT-112, FEAT-117):
 /// `GET /projects/{p}/features/{code}/readiness`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct ReadinessView {
     pub code: String,
     /// The definition's revision: a verdict given with `rev` is refused if it moved on
@@ -905,8 +901,7 @@ impl ReadinessView {
 /// A next stage on a card: its status, how many things it still lacks, which of those are
 /// sign-offs, and how many of the item's tasks are open (FEAT-205) — so a card never reads as
 /// ready while a sign-off or work is outstanding.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct NextStage {
     pub status: String,
     /// Everything the stage still lacks, its sign-offs included (as before FEAT-205).
@@ -931,8 +926,7 @@ pub struct NextStage {
 }
 
 /// A gap the agent holds under a delegation in force (DEF-104).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct DelegatedGap {
     /// `signoff` or `approved`.
     pub check: Check,
@@ -1004,8 +998,7 @@ pub fn delegated_gaps(
 }
 
 /// One card's readiness: its gaps, and its next stages.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct CardReadiness {
     pub gaps: Vec<Gap>,
     pub next: Vec<NextStage>,
@@ -1022,8 +1015,7 @@ pub struct CardReadiness {
 }
 
 /// The task an item has in progress (FTR-078).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Doing {
     /// `TL-001/T3`.
     pub task: String,
@@ -1035,8 +1027,7 @@ pub struct Doing {
 pub const DOING_CHARS: usize = 80;
 
 /// The family a stage's check belongs to, for the Board's five-step stepper (FTR-078).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckFamily {
     Definition,
@@ -1058,8 +1049,7 @@ impl CheckFamily {
 }
 
 /// One family's share of what a stage lacks.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct CheckTally {
     pub family: CheckFamily,
     /// The gate asks for something of this family (or lacks something of it).
@@ -1262,7 +1252,6 @@ impl Serialize for ProjectReadiness {
     }
 }
 
-#[cfg(feature = "schema")]
 impl schemars::JsonSchema for ProjectReadiness {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         "ProjectReadiness".into()
@@ -1503,8 +1492,7 @@ pub fn immediate_status<'a>(
         .map(|g| g.status.as_str())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Level {
     Warning,
@@ -1513,8 +1501,7 @@ pub enum Level {
 }
 
 /// One thing an item is missing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Gap {
     pub check: Check,
     /// The requirement the gap is about, for per-requirement checks.
