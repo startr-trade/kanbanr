@@ -44,8 +44,7 @@ pub const STATES: [&str; 3] = ["pending", "carried", "declined"];
 const OUTCOME: &str = ".outcome.yaml";
 
 /// The person's planning decision, as the page recorded it.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PlanningDecision {
     /// `PD-<n>`.
     pub id: String,
@@ -65,21 +64,19 @@ pub struct PlanningDecision {
     pub note: String,
     /// Keys this version does not know are kept and written back unchanged (FEAT-151).
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// A move a declined decision could have been instead.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Nearest {
     pub action: String,
     pub target: String,
 }
 
 /// What became of a decision: carried out, or declined with its reason.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PlanningOutcome {
     /// The decision's id, `PD-<n>`.
     pub decision: String,
@@ -97,13 +94,12 @@ pub struct PlanningOutcome {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nearest: Option<Nearest>,
     #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: Extra,
 }
 
 /// A decision with its derived state and its outcome, when it has one.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct PlanningView {
     pub decision: PlanningDecision,
     /// `pending`, `carried` or `declined`, derived.
@@ -113,8 +109,7 @@ pub struct PlanningView {
 
 /// What `kanbanr planning check` reports: reasons to decline, things for the agent to judge, and the
 /// nearest valid move when the target cannot take the items.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Assessment {
     pub decision: String,
     /// Each a reason to decline.

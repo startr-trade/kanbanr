@@ -934,5 +934,52 @@ class Budgets(unittest.TestCase):
         self.assertEqual(time_budget_findings(CRATES, NEXTEST), [])
 
 
+# --- MNT-027: build once; the ship build and the test build are one set of units -----------------
+CORE_MANIFEST = CRATES / "kanbanr-core" / "Cargo.toml"
+
+
+def resolved_features(args: list[str]) -> dict[str, set[str]]:
+    """Each package's resolved feature lists, from `cargo tree` (which compiles nothing), keyed by
+    name and version. A package can appear once as a host unit and once as a target unit, so each
+    key maps to the set of feature lists seen for it."""
+    done = subprocess.run(
+        ["cargo", "tree", "--locked", *args, "--target", "x86_64-unknown-linux-gnu",
+         "--prefix", "none", "-f", "{p}|{f}"],
+        cwd=ROOT / "api", capture_output=True, text=True, check=True)
+    found: dict[str, set[str]] = {}
+    for line in done.stdout.splitlines():
+        line = line.strip()
+        if line.endswith(" (*)"):
+            line = line[: -len(" (*)")]
+        if not line:
+            continue
+        package, _, features = line.partition("|")
+        key = " ".join(package.split()[:2])
+        found.setdefault(key, set()).add(features.strip())
+    return found
+
+
+class BuildOnce(unittest.TestCase):
+    """MNT-027: make ci compiles every unit once."""
+
+    def test_the_ship_build_and_the_test_build_resolve_the_same_features(self) -> None:
+        """R-1: every package in the shipped CLI's closure resolves the same features in the
+        workspace test build, so the test build's units are the ship build's units."""
+        ship = resolved_features(["-p", "kanbanr-cli", "-e", "normal,build"])
+        test = resolved_features(["--workspace", "-e", "normal,build,dev"])
+        self.assertIn("kanbanr-cli", " ".join(ship))
+        differ = [f"{pkg}: ship {sorted(lists)} test {sorted(test.get(pkg, set()))}"
+                  for pkg, lists in sorted(ship.items()) if test.get(pkg) != lists]
+        self.assertEqual(differ, [], "the test build resolves other features than the ship build:\n"
+                         + "\n".join(differ))
+        core = tomllib.loads(CORE_MANIFEST.read_text(encoding="utf-8"))
+        self.assertNotIn("schema", core.get("features", {}))
+        gated = [f"{p.relative_to(ROOT).as_posix()}:{n}"
+                 for p in sorted(CRATES.rglob("*.rs"))
+                 for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+                 if re.search(r'feature\s*=\s*"schema"', line)]
+        self.assertEqual(gated, [])
+
+
 if __name__ == "__main__":
     unittest.main()

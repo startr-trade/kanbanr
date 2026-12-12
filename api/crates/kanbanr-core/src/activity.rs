@@ -9,8 +9,7 @@ use std::path::Path;
 /// full and only *reads* are bounded. See [`crate::daylog`] for why.
 const LOG: &str = "activity";
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Activity {
     /// RFC3339 timestamp.
     pub time: String,

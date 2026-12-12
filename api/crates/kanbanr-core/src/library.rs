@@ -358,8 +358,7 @@ pub fn current_copy(
 }
 
 /// How a project's workflow stands against the saved process it was applied from (FEAT-170).
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, schemars::JsonSchema)]
 pub struct Drift {
     /// What the project was given.
     pub source: crate::config::ProcessSource,
@@ -414,8 +413,7 @@ impl Drift {
 }
 
 /// How a project stands against its saved process (FEAT-170): `GET /projects/{p}/process`.
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, schemars::JsonSchema)]
 pub struct ProcessStatus {
     /// The process the project's workflow was applied from; null when none was.
     pub source: Option<crate::config::ProcessSource>,
@@ -428,8 +426,7 @@ pub struct ProcessStatus {
 
 /// One process the board can apply (FEAT-169): `GET /processes`. A personal process is known
 /// here only by name and the projects that use it, so it carries no version, description or rev.
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, schemars::JsonSchema)]
 pub struct ProcessListing {
     pub name: String,
     pub library: Library,

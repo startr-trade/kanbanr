@@ -129,7 +129,6 @@ mod tests {
 
     /// FTR-016 R-12: the link is outside the 1.0 promise (ADR-0014): no public route names it and
     /// the stability page lists it under "Not covered". Passes once FTR-016 T9 edits that page.
-    #[cfg(feature = "schema")]
     #[test]
     fn the_link_is_outside_the_stability_promise() {
         for route in crate::openapi::public_routes() {

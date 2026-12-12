@@ -12,8 +12,7 @@ use serde::Serialize;
 use std::path::Path;
 
 /// A repository doc at a position: its text, or why it is not there.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct RepoDoc {
     #[serde(flatten)]
     pub at: Picked,
@@ -30,8 +29,7 @@ pub struct RepoDoc {
 }
 
 /// The `.md` files under a root at a position.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct RepoTree {
     #[serde(flatten)]
     pub at: Picked,

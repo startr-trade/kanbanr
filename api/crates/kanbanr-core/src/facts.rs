@@ -117,8 +117,7 @@ fn default_schema() -> u32 {
 }
 
 /// What the project is: the answers to the five [`VOCABULARY`] questions.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Facts {
     #[serde(default = "default_schema")]
     pub schema: u32,
@@ -142,7 +141,7 @@ pub struct Facts {
         default,
         skip_serializing_if = "crate::models::Extra::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(with = "crate::models::ExtraSchema"))]
+    #[schemars(with = "crate::models::ExtraSchema")]
     pub extra: crate::models::Extra,
 }
 

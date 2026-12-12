@@ -131,7 +131,7 @@ jobs:
       # The read API's description is generated from the response types and committed (FEAT-177):
       # a response type that changed without the document being regenerated fails here.
       - name: The published OpenAPI matches the code
-        run: cargo run --locked -p kanbanr-core --features schema --example openapi -- --check
+        run: cargo run --locked -p kanbanr-core --example openapi -- --check
 
       # DEF-058: build.rs must restamp a build in a linked git worktree after HEAD moves. The test
       # clones the repository, so it is #[ignore]d in the workspace run (a minute or two) and runs
@@ -1013,6 +1013,8 @@ jobs:
       # Every test that runs the program runs the staged copy. A Windows path for Windows.
       - name: Test the staged binary
         shell: bash
+        env:
+          KANBANR_GIT_SHA: ${{ needs.lookup.outputs.commit }}
         run: |
           set -u
           staged="$PWD/staged"

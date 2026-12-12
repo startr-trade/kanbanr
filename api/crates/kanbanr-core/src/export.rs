@@ -669,8 +669,7 @@ pub fn to_markdown_with(
 
 /// An item as `GET /projects/{p}/features/{code}/export?format=json` gives it: the item, and its
 /// milestone resolved.
-#[derive(Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, schemars::JsonSchema)]
 pub struct FeatureExport<'a> {
     #[serde(flatten)]
     pub feature: &'a FeatureItem,

@@ -5,8 +5,7 @@
 use serde::Serialize;
 
 /// What this daemon can do: `GET /api/meta`. The monitor asks before offering an action.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Meta {
     /// Whether the write routes are mounted (`serve --allow-writes`, FEAT-034).
     pub writes: bool,
@@ -28,8 +27,7 @@ pub struct Meta {
 }
 
 /// The board's writer record, as the monitor shows it (FTR-036).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct BoardWriter {
     pub version: String,
     pub commit: String,
@@ -39,8 +37,7 @@ pub struct BoardWriter {
 }
 
 /// A git identity.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Identity {
     pub name: String,
     pub email: String,
@@ -126,8 +123,7 @@ impl Meta {
 }
 
 /// The liveness probe's answer: `GET /healthz`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Health {
     /// Always `ok`.
     pub status: String,

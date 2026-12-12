@@ -118,8 +118,7 @@ pub fn add_program(
 
 /// A project-independent lane a feature falls into, since statuses are per-project (no shared
 /// vocabulary). Computed from the project config + the feature's task activity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum Disposition {
     /// Terminal: a "Completed"-named status OR a no-op disposition.
@@ -178,8 +177,7 @@ fn disposition(project: &Project, f: &crate::FeatureItem) -> Disposition {
 /// tasks gets partial credit (`done/total`); otherwise it's 0. `percent` is the mean per-feature
 /// completion across the group (rounded), or `0` when there are no features. `tasks_*` are retained
 /// for display (how many checklist items exist/are done) but no longer drive the percentage.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Counts {
     pub features: usize,
     pub tasks_total: usize,
@@ -220,16 +218,14 @@ impl Counts {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct MilestoneRollup {
     pub code: String,
     pub name: String,
     pub counts: Counts,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ProjectRollup {
     pub id: String,
     pub name: String,
@@ -237,8 +233,7 @@ pub struct ProjectRollup {
     pub milestones: Vec<MilestoneRollup>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ProgramRollup {
     pub id: String,
     pub name: String,
@@ -247,8 +242,7 @@ pub struct ProgramRollup {
 }
 
 /// The full rollup tree: milestone% → project% → program% → portfolio%.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct RollupReport {
     pub portfolio: String,
     pub counts: Counts,
@@ -341,8 +335,7 @@ fn project_rollup(project: &Project) -> ProjectRollup {
 // ---- cross-project board -------------------------------------------------------------------
 
 /// A single feature as it appears on the cross-project board.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BoardCard {
     pub project: String,
     pub code: String,
@@ -358,8 +351,7 @@ pub struct BoardCard {
 }
 
 /// One normalized lane plus its cards (across all projects).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BoardLane {
     pub disposition: Disposition,
     pub cards: Vec<BoardCard>,
@@ -369,8 +361,7 @@ pub struct BoardLane {
 /// {not-started, in-progress, done}. Robust to differing per-project workflows because grouping is
 /// derived from each project's own config (Completed-name / no-op) + task activity, not a shared
 /// status vocabulary.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BoardReport {
     pub lanes: Vec<BoardLane>,
 }
@@ -474,16 +465,14 @@ fn resolve_programs(store: &Store, ws: &Workspace) -> Result<Vec<ResolvedProgram
 
 /// The portfolio index as a serializable view: the workspace metadata + programs, with the implicit
 /// default program materialized when none are declared (so callers always see a consistent shape).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PortfolioView {
     pub name: String,
     pub description: String,
     pub programs: Vec<ProgramView>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ProgramView {
     pub id: String,
     pub name: String,

@@ -15,8 +15,7 @@ pub use mermaid_lint::{
 };
 
 /// One fenced `mermaid` block of a board file, with where it is for a link.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct DiagramBlock {
     /// What the block is in: `"FEAT-012 spec"` or `"docs/<key>"`.
     pub file: String,
@@ -109,12 +108,11 @@ fn affects_doc_keys(feature: &crate::FeatureItem) -> Vec<String> {
 /// The diagrams of one item — every block of its spec and of each doc it names in `affects_docs` —
 /// with the lint's findings (FEAT-200). The review page parses each block with Pele and keeps
 /// Approve disabled until all of them draw.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct ItemDiagrams {
     pub code: String,
     pub blocks: Vec<DiagramBlock>,
-    #[cfg_attr(feature = "schema", schemars(with = "Vec<schema::DiagramFinding>"))]
+    #[schemars(with = "Vec<schema::DiagramFinding>")]
     pub findings: Vec<DiagramFinding>,
 }
 
@@ -143,7 +141,6 @@ impl ItemDiagrams {
 
 /// How the lint's types are described in the published API. `mermaid-lint` stays free of schema
 /// machinery, so these mirror its serialised shape: field for field, rule by its snake_case name.
-#[cfg(feature = "schema")]
 mod schema {
     #![allow(dead_code)]
 
