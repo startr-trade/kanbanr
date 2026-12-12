@@ -9,10 +9,13 @@
 #                                 URLs, each checked against its SHA-256, into
 #                                 ~/.local/bin (added to $GITHUB_PATH on Actions)
 #   ensure_image                  the kanbanr:e2e image: on GitHub Actions the one
-#                                 buildx loaded; elsewhere always rebuilt from
-#                                 docker/Dockerfile, so a stale image is never tested
-#                                 (under ~/.cache/heavy-build.lock, unless the caller
-#                                 holds it: KANBANR_HEAVY_LOCK_HELD=1)
+#                                 the workflow built from its staged binary, and under
+#                                 make ci the one its image stage tagged
+#                                 (KANBANR_IMAGE_BUILT); elsewhere always rebuilt by
+#                                 scripts/pipeline/build-image.sh, which builds the
+#                                 binary first and copies it in (MNT-027), so a stale
+#                                 image is never tested (under ~/.cache/heavy-build.lock,
+#                                 unless the caller holds it: KANBANR_HEAVY_LOCK_HELD=1)
 #   board_cli <dir> <project> <args...>
 #                                 run the image's kanbanr CLI on the board <dir>
 #   make_board <dir> <project>    a new board in <dir>: a git repository on main
@@ -61,14 +64,14 @@ install_tools() {
 }
 
 ensure_image() {
-    if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    if [ "${GITHUB_ACTIONS:-}" = true ] || [ -n "${KANBANR_IMAGE_BUILT:-}" ]; then
         if ! docker image inspect "$E2E_IMAGE" >/dev/null 2>&1; then
-            echo "lib.sh: $E2E_IMAGE is missing; the workflow's build step loads it" >&2
+            echo "lib.sh: $E2E_IMAGE is missing; the workflow's build step or make ci's image stage tags it" >&2
             return 1
         fi
         return 0
     fi
-    local build=(docker build -q -f "$LIB_REPO/docker/Dockerfile" -t "$E2E_IMAGE" "$LIB_REPO")
+    local build=("$LIB_REPO/scripts/pipeline/build-image.sh" "$E2E_IMAGE")
     # make ci runs this whole step under the lock and says so in KANBANR_HEAVY_LOCK_HELD; a
     # second flock on the same file would wait forever on the one its caller holds.
     if [ "${KANBANR_HEAVY_LOCK_HELD:-}" != 1 ] && command -v flock >/dev/null 2>&1; then

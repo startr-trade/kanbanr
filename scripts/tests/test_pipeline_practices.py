@@ -980,6 +980,19 @@ class BuildOnce(unittest.TestCase):
                  if re.search(r'feature\s*=\s*"schema"', line)]
         self.assertEqual(gated, [])
 
+    def test_the_dockerfile_runs_no_compiler(self) -> None:
+        """R-2: the image is given the binary already built and tested; its build compiles nothing."""
+        steps = [re.sub(r"\\\n\s*", " ", s).strip() for s in re.split(r"(?<!\\)\n", DOCKERFILE.read_text())]
+        steps = [s for s in steps if s and not s.startswith("#")]
+        froms = [s for s in steps if s.startswith("FROM ")]
+        self.assertEqual(froms, ["FROM debian:trixie-slim"])
+        self.assertFalse([s for s in steps if s.startswith("COPY") and "--from" in s])
+        tools = re.compile(r"\b(cargo|rustc|cargo-chef|rustup|gcc|make|npm|node)\b")
+        self.assertEqual([s for s in steps if tools.search(s)], [])
+        copies = [s for s in steps if s.startswith(("COPY ", "ADD "))]
+        self.assertEqual(copies, ["COPY kanbanr /usr/local/bin/kanbanr"])
+        self.assertIsNone(ci_local.dockerfile_refreshes_packages(DOCKERFILE.read_text()))
+
 
 if __name__ == "__main__":
     unittest.main()

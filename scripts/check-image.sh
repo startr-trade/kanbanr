@@ -2,15 +2,23 @@
 # The image's kanbanr is the released program: it names the commit and date it was built from
 # (FEAT-144), and it carries the repository's skill (FEAT-145).
 #
-#   scripts/check-image.sh IMAGE [COMMIT]     # COMMIT defaults to HEAD
+#   scripts/check-image.sh IMAGE [COMMIT [DATE]]     # COMMIT defaults to HEAD
+#
+# With DATE given, git is not asked: the commit's first 12 characters and DATE are what the binary
+# must name (make ci's tree is a fresh repository that holds no source commit; MNT-027).
 #
 # The release archives are checked for this; the image is the same binary built a second way, in a
 # context with no .git and only what the Dockerfile copies, so it is checked too — before it is
 # pushed. Run by release.yml and make ci, from the repository root.
 set -eu
 image="$1"
-want="$(git rev-parse --short=12 "${2:-HEAD}")"
-date="$(git log -1 --format=%cd --date=short "${2:-HEAD}")"
+if [ -n "${3:-}" ]; then
+  want="$(printf '%s' "$2" | cut -c1-12)"
+  date="$3"
+else
+  want="$(git rev-parse --short=12 "${2:-HEAD}")"
+  date="$(git log -1 --format=%cd --date=short "${2:-HEAD}")"
+fi
 v="$(docker run --rm --entrypoint kanbanr "$image" --version)"
 echo "$v"
 case "$v" in

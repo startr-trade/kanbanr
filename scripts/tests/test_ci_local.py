@@ -623,6 +623,60 @@ class BuildOnce(unittest.TestCase):
         self.assertEqual(log.read_text(), "deploy.yml kind: Y\tbuilder.sh (container build)\n")
         self.assertFalse(docker_log.exists())
 
+    def test_the_image_binary_digest_must_equal_the_tested_binary(self) -> None:
+        """R-4: the image's kanbanr is checked by digest against the staged binary, without running it."""
+        tested = self.tmp / "payload" / "kanbanr"
+        tested.parent.mkdir()
+        tested.write_bytes(b"the tested binary\n")
+        import hashlib
+
+        want = hashlib.sha256(tested.read_bytes()).hexdigest()
+        # docker cp <cid>:<path> - writes a tar holding the file; create and rm only answer.
+        self.stub("docker", f"""#!/bin/sh
+case "$1" in
+    create) echo cid-1 ;;
+    cp) tar -C {tested.parent} -cf - kanbanr ;;
+    rm) echo "rm $2" >> {self.tmp}/rm.log ;;
+esac
+exit 0
+""")
+        check = str(self.PIPELINE / "image-binary.sh")
+        r = self.run_sh(check, "check", "kanbanr:t", want)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"the image's kanbanr is the tested binary ({want})", r.stdout)
+        self.assertEqual((self.tmp / "rm.log").read_text(), "rm cid-1\n")
+        other = "0" * 64
+        r = self.run_sh(check, "check", "kanbanr:t", other)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(f"::error::the image kanbanr:t carries kanbanr {want}, not the tested binary {other}", r.stdout)
+
+        # image_stage: the image build, then the digest check with the staged sha256, in that order.
+        staged = self.tmp / "tree" / "api" / "staged"
+        staged.mkdir(parents=True)
+        (staged / "kanbanr.sha256").write_text(want + "\n")
+        for check_ok in (True, False):
+            calls: list[list[str]] = []
+
+            def fake_sh(cmd, cwd, env=None, heavy=False, calls=calls, check_ok=check_ok):
+                calls.append(list(cmd))
+                if "image-binary.sh" in " ".join(cmd):
+                    return check_ok, ""
+                return True, ""
+
+            with mock.patch.object(ci_local, "TREE", self.tmp / "tree"), \
+                    mock.patch.object(ci_local, "sh", fake_sh), \
+                    mock.patch.object(ci_local, "results", []), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                ok = ci_local.image_stage("abc", "2026-12-12")
+            self.assertEqual(ok, check_ok)
+            builds = [i for i, c in enumerate(calls) if c[:2] == ["docker", "build"]]
+            checks = [i for i, c in enumerate(calls) if any(a.endswith("image-binary.sh") for a in c)]
+            self.assertEqual(len(builds), 1, calls)
+            self.assertEqual(len(checks), 1, calls)
+            self.assertLess(builds[0], checks[0])
+            self.assertEqual(calls[checks[0]][-3:], ["check", "kanbanr:ci-local", want])
+            self.assertEqual(calls[builds[0]][-1], str(staged))
+
 
 class KeptRuns(unittest.TestCase):
     """MNT-010 R-6: make ci keeps the Test step's full output and its JUnit report, one folder a run."""
@@ -851,15 +905,24 @@ class HeavySteps(unittest.TestCase):
             def ensure_image(**extra: str) -> list[str]:
                 log.write_text("")
                 env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": tmp, "STUB_LOG": str(log), **extra}
-                subprocess.run(["bash", "-c", f'. "{lib}" && ensure_image'], env=env, check=True, timeout=30)
+                # The stub docker gives no image to check, so the build's last step fails; the calls
+                # up to it are what is asserted.
+                subprocess.run(["bash", "-c", f'. "{lib}" && ensure_image'], env=env, timeout=60,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return log.read_text().splitlines()
 
+            build_image = str(ci_local.ROOT / "scripts" / "pipeline" / "build-image.sh")
             calls = ensure_image()
-            self.assertTrue(calls[0].startswith("flock "), calls)
-            self.assertTrue(any(c.startswith("docker build") for c in calls), calls)
+            self.assertTrue(calls[0].startswith(f"flock {tmp}/.cache/heavy-build.lock {build_image} kanbanr:e2e"), calls)
+            # MNT-027: the binary is built in the builder image, then copied into the image.
+            self.assertTrue(any(c.startswith("docker run") and c.endswith("build-once.sh cli") for c in calls), calls)
+            self.assertTrue(any(c.startswith("docker build") and c.endswith("api/staged") for c in calls), calls)
             calls = ensure_image(KANBANR_HEAVY_LOCK_HELD="1")
             self.assertFalse(any(c.startswith("flock") for c in calls), calls)
-            self.assertTrue(any(c.startswith("docker build") for c in calls), calls)
+            self.assertTrue(any(c.startswith("docker build") and c.endswith("api/staged") for c in calls), calls)
+            # Under make ci's image stage, or on a runner, the image is already tagged: nothing builds.
+            calls = ensure_image(KANBANR_IMAGE_BUILT="1")
+            self.assertEqual([c for c in calls if c.startswith(("flock", "docker run", "docker build"))], [], calls)
 
 
 class VarsAreVariables(unittest.TestCase):

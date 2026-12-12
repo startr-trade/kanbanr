@@ -22,7 +22,7 @@ help:
 	@echo "Targets:"
 	@echo "  build         Build the Rust workspace + web SPA"
 	@echo "  test          Unit + Docker-less integration, through cargo-nextest when installed (scripts/test.sh; KANBANR_TEST_RUNNER=cargo forces cargo test)"
-	@echo "  itest         Packaging smoke: build the image + run the Docker smoke test"
+	@echo "  itest         Packaging smoke: build the image once (kanbanr:itest) + run the Docker smoke test"
 	@echo "  ci            Every CI check that can run off GitHub, before a push (scripts/ci-local.sh)"
 	@echo "  audit         Supply chain: cargo deny + cargo audit + npm audit (fails on findings)"
 	@echo "  sbom          The two CycloneDX SBOMs a release carries, into dist-sbom/ (TAG=, default dev)"
@@ -34,8 +34,8 @@ help:
 	@echo "  install       install-cli + install-skill"
 	@echo "  monitor-bundle Pack web/dist as the standalone monitor bundle a release attaches, and check it"
 	@echo "  serve         Run the read-only view daemon (serves API + built SPA) on :8080"
-	@echo "  docker-build  Build the single Docker image (runs 'kanbanr serve')"
-	@echo "  docker-up     Build & run the view daemon container via docker compose"
+	@echo "  docker-build  Build the release CLI in the builder image, then the image that copies it in (IMAGE=)"
+	@echo "  docker-up     Stage the release CLI, then build & run the view daemon container via docker compose"
 	@echo "  docker-down   Stop the docker container"
 
 build:
@@ -48,8 +48,8 @@ test:
 # Packaging smoke: run the real Docker image with the docker CLI and confirm it boots and
 # serves the read-only view. Functional coverage is in `make test` (no Docker). The test is
 # #[ignore]d, so build the image first.
-itest: docker-build
-	docker build -f docker/Dockerfile -t kanbanr:itest .
+itest:
+	$(MAKE) docker-build IMAGE=kanbanr:itest
 	scripts/test.sh --ignored -p kanbanr-cli
 
 # The CLI alone, without the monitor baked in (`make install-cli` builds the monitor first).
@@ -129,12 +129,15 @@ serve: web cli
 	KANBANR_BIND="127.0.0.1:8080" \
 	api/target/release/kanbanr serve
 
+# The binary is built (in the pinned builder image) and staged first; the image copies it in and
+# runs no compiler (MNT-027).
 docker-build:
-	docker build --pull -f docker/Dockerfile --build-arg KANBANR_APT_REFRESH=$(shell date -u +%Y%m%dT%H%M%S) -t $(IMAGE) .
+	scripts/pipeline/build-image.sh $(IMAGE)
 
 # Compose cannot run a command to find the board, so pass it in from the same source everything
 # else uses — the `.kanbanr` marker, read by the CLI.
 docker-up:
+	scripts/pipeline/builder.sh cli
 	KANBANR_DATA_DIR="$(DATA_DIR)" docker compose -f docker/docker-compose.yml up --build -d
 	@echo "kanbanr monitor at http://localhost:18080  (board: $(DATA_DIR))"
 

@@ -9,9 +9,11 @@
 # clone; a board named for its owner rather than for the repo will not match it.
 services:
   kanbanr:
+    # The image is given the binary built and tested before it (MNT-027): `make docker-up` stages
+    # it in api/staged first (scripts/pipeline/builder.sh cli), and docker/Dockerfile copies it in.
     build:
-      context: ..
-      dockerfile: docker/Dockerfile
+      context: ../api/staged
+      dockerfile: ../../docker/Dockerfile
     image: kanbanr:latest
     container_name: kanbanr
     ports:
