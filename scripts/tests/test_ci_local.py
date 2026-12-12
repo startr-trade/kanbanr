@@ -244,10 +244,12 @@ class ImageBuild(unittest.TestCase):
         return (ci_local.ROOT / "docker/Dockerfile").read_text()
 
     def test_the_gate_pulls_and_refreshes_the_package_layer(self) -> None:
-        command = ci_local.image_build_command("abc", "2026-11-08", "tok")
+        command = ci_local.image_build_command(ci_local.TREE / "api/staged", "tok")
         self.assertIn("--pull", command)
         self.assertIn("KANBANR_APT_REFRESH=tok", command)
         self.assertEqual(command[:2], ["docker", "build"])
+        # MNT-027: the context is the folder holding the tested binary, not the repository.
+        self.assertTrue(command[-1].endswith("api/staged"), command)
 
     def test_each_run_refreshes_with_a_new_value(self) -> None:
         self.assertNotEqual(ci_local.refresh_token(), ci_local.refresh_token())
@@ -653,6 +655,8 @@ exit 0
         # image_stage: the image build, then the digest check with the staged sha256, in that order.
         staged = self.tmp / "tree" / "api" / "staged"
         staged.mkdir(parents=True)
+        (self.tmp / "tree" / "docker").mkdir()
+        shutil.copyfile(ci_local.ROOT / "docker" / "Dockerfile", self.tmp / "tree" / "docker" / "Dockerfile")
         (staged / "kanbanr.sha256").write_text(want + "\n")
         for check_ok in (True, False):
             calls: list[list[str]] = []
@@ -998,8 +1002,8 @@ class HostedConditions(unittest.TestCase):
             ci_local.hosted_conditions_leg(self.HEAD)
 
     def test_make_ci_runs_the_leg_after_the_tests_and_fails_with_it(self) -> None:
-        """The leg follows the rust job's last step, before the next job's clean removes web/dist
-        and the built test binaries."""
+        """The leg follows the release leg's last step, before the next job's clean removes web/dist
+        (MNT-027: the leg runs the build stage's archive, after the release-legs job)."""
         self.status = 1
         tree = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tree, True)
@@ -1007,11 +1011,11 @@ class HostedConditions(unittest.TestCase):
         (tree / ".github/workflows/ci.yml").write_text(
             "env: {CARGO_INCREMENTAL: '0'}\n"
             "jobs:\n"
-            "  rust:\n    steps:\n      - {name: Build the monitor, run: npm run build}\n"
+            "  release-legs:\n    steps:\n      - {name: Build the monitor, run: npm run build}\n"
             "      - {name: Test, run: ../scripts/test.sh}\n"
             "  web:\n    steps:\n      - {name: Build, run: npm run build}\n"
         )
-        plan = {"ci.yml": {"rust": {"Build the monitor": ci_local.LOCAL, "Test": ci_local.LOCAL},
+        plan = {"ci.yml": {"release-legs": {"Build the monitor": ci_local.LOCAL, "Test": ci_local.LOCAL},
                            "web": {"Build": ci_local.LOCAL}}}
 
         def step(cmd, *args, **kwargs):
@@ -1022,6 +1026,7 @@ class HostedConditions(unittest.TestCase):
         quiet = mock.Mock(return_value=None)
         with mock.patch.multiple(ci_local, heavy_notice=quiet, fresh_tree=quiet, lint_workflows=quiet,
                                  uses_equivalents=quiet, board_state=quiet, record_gate=quiet,
+                                 image_stage=quiet, REFUSED_LOG=tree / "refused.tsv",
                                  record_kept_run=quiet, TREE=tree, PLAN=plan, workspace_version=lambda: "0.0.0",
                                  sh=mock.Mock(side_effect=step)), \
                 mock.patch.object(ci_local.subprocess, "check_output", return_value=self.HEAD + "\n"), \

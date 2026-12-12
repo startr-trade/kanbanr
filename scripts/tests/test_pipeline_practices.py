@@ -69,7 +69,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(test.get("run", "").strip(), "../scripts/test.sh")
         self.assertEqual(test.get("shell"), "bash")
         self.assertEqual(recipe("test"), ["scripts/test.sh"])
-        self.assertEqual(ci_local.PLAN["ci.yml"]["rust"]["Test"], ci_local.LOCAL)
+        # make ci runs the tests once, in the release leg's Test step, from the build stage's archive (MNT-027).
+        self.assertEqual(ci_local.PLAN["ci.yml"]["release-legs"]["Test the staged binary"], ci_local.LOCAL)
         # The build stamp runs once, in the checks job (MNT-024).
         stamp = step(steps_of(jobs(workflow(CI))["checks"]), "Build stamp follows HEAD in a worktree")
         self.assertEqual(stamp.get("run", "").strip(),
@@ -979,6 +980,90 @@ class BuildOnce(unittest.TestCase):
                  for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
                  if re.search(r'feature\s*=\s*"schema"', line)]
         self.assertEqual(gated, [])
+
+    BUILT_STEPS = {
+        ("ci.yml", "checks", "The published OpenAPI matches the code"),
+        ("ci.yml", "checks", "Build stamp follows HEAD in a worktree"),
+        ("ci.yml", "release-legs", "Build CLI"),
+        ("ci.yml", "release-legs", "Stage the binary"),
+        ("deploy.yml", "kind", "Build the web monitor"),
+        ("deploy.yml", "kind", "Build the CLI"),
+        ("deploy.yml", "kind", "Stage the binary"),
+        ("deploy.yml", "kind", "The image's binary is the built binary"),
+    }
+
+    def test_the_local_gate_builds_once_and_its_test_steps_run_that_build(self) -> None:
+        """R-1: make ci compiles the CLI and the release tests once, in its build stage, and every
+        later test step runs that build."""
+        plan = ci_local.PLAN
+        order = list(plan)
+        self.assertLess(order.index("deps.yml"), order.index("ci.yml"))
+        rust = plan["ci.yml"]["rust"]
+        for name in ("Test", "Build the monitor (web/dist)", "The run left a JUnit report with a time for every test"):
+            self.assertEqual(rust[name], ci_local.DEV_ONLY, name)
+        self.assertNotEqual(plan["ci.yml"]["definition"]["Build the CLI"], ci_local.LOCAL)
+        built = {(wf, job, name) for wf, jobs_ in plan.items() for job, names in jobs_.items()
+                 for name, decision in names.items() if decision == ci_local.BUILT}
+        self.assertEqual(built, self.BUILT_STEPS)
+        for where in (ci_local.BUILD_HOOK, ci_local.IMAGE_AFTER, ci_local.HOSTED_AFTER):
+            self.assertEqual(where[:2], ("ci.yml", "release-legs"))
+        self.assertEqual(ci_local.KEEP, {("ci.yml", "release-legs", "Test the staged binary")})
+
+        script = (ROOT / "scripts" / "pipeline" / "build-once.sh").read_text()
+        cli_mode, _, rest = script.partition("    gate) ;;")
+        cli_mode = cli_mode[cli_mode.index("    cli)"):]
+        gate_mode = rest[rest.index("esac"):]
+        code = [line.strip() for line in gate_mode.splitlines() if line.strip() and not line.strip().startswith("#")]
+        self.assertFalse([line for line in code if "cargo build" in line])
+        archives = [i for i, line in enumerate(code) if "scripts/test.sh --archive" in line]
+        stages = [i for i, line in enumerate(code) if "stage-binary.sh stage" in line]
+        self.assertEqual(len(archives), 1, code)
+        self.assertEqual(len(stages), 1, code)
+        self.assertLess(archives[0], stages[0])
+        builds = [line for line in cli_mode.splitlines() if "cargo build" in line]
+        self.assertEqual(len(builds), 1, builds)
+        legs = jobs(workflow(CI))["release-legs"]
+        build_cli = step(steps_of(legs), "Build CLI")
+        want = build_cli["run"].strip().replace("${{ matrix.target }}", '"$T"')
+        self.assertIn(want, builds[0])
+        labels = re.findall(r'check "(ci\.yml [^"]+)"', script)
+        covered = {(f"{label.split()[0]}",) + tuple(label.split(" ", 1)[1].split(": ", 1)) for label in labels
+                   if label.split(" ", 1)[1].split(":", 1)[0] == "checks"}
+        self.assertEqual(covered, {s for s in self.BUILT_STEPS if s[1] == "checks"})
+        test_step = step(steps_of(legs), "Test the staged binary")
+        self.assertEqual((test_step.get("env") or {}).get("KANBANR_GIT_SHA"),
+                         (build_cli.get("env") or {}).get("KANBANR_GIT_SHA"))
+
+        # The archive run builds nothing.
+        if os.name != "nt":
+            import tempfile
+
+            with tempfile.TemporaryDirectory() as tmp:
+                bin_dir, log = Path(tmp) / "bin", Path(tmp) / "cargo.log"
+                bin_dir.mkdir()
+                cargo = bin_dir / "cargo"
+                cargo.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$STUB_LOG"\n'
+                                 '[ "$1 $2" = "nextest --version" ] && echo "cargo-nextest 0.9.151"\nexit 0\n')
+                cargo.chmod(0o755)
+                archive = Path(tmp) / "tests.tar.zst"
+                archive.write_bytes(b"archive")
+                staged = Path(tmp) / "kanbanr"
+                staged.write_text("#!/bin/sh\n")
+                staged.chmod(0o755)
+                env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "STUB_LOG": str(log),
+                       "KANBANR_TEST_ARCHIVE": str(archive), "KANBANR_TEST_BIN": str(staged)}
+                done = subprocess.run(["sh", str(ROOT / "scripts" / "test.sh")], env=env,
+                                      capture_output=True, text=True, timeout=30)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                calls = log.read_text().splitlines()
+                runs = [c for c in calls if c.startswith("nextest run --archive-file ") and "--workspace-remap " in c]
+                self.assertEqual(len(runs), 1, calls)
+                self.assertFalse([c for c in calls if c.startswith(("build", "test ", "nextest archive"))], calls)
+
+        unread = [p.relative_to(ROOT).as_posix() for p in sorted(CRATES.glob("*/tests/*.rs"))
+                  if "CARGO_BIN_EXE_kanbanr" in p.read_text(encoding="utf-8")
+                  and "KANBANR_TEST_BIN" not in p.read_text(encoding="utf-8")]
+        self.assertEqual(unread, [], "these tests run CARGO_BIN_EXE_kanbanr and ignore the staged binary")
 
     def test_the_dockerfile_runs_no_compiler(self) -> None:
         """R-2: the image is given the binary already built and tested; its build compiles nothing."""
