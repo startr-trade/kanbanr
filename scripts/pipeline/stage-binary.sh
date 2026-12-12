@@ -6,10 +6,12 @@
 #   scripts/pipeline/stage-binary.sh check <target>   fail when the staged copy is no longer the
 #                                                     one recorded
 #
-# Building the workspace's tests in the release profile relinks target/<target>/release/kanbanr
-# with features the CLI alone does not turn on, so its sha256 changes. The release leg therefore
-# stages the CLI's own build first, the tests run the staged copy (KANBANR_TEST_BIN), `check`
-# proves nothing replaced it, and the staged copy is what is packaged.
+# The ship build and the test build resolve one feature set (MNT-027), so building the workspace's
+# tests in the release profile, with the same stamp variables, reuses the CLI's build and does not
+# relink target/<target>/release/kanbanr. The staged copy and its check stay as the proof: the
+# release leg stages the CLI's build, the tests run the staged copy (KANBANR_TEST_BIN), `check`
+# proves nothing replaced it, and the staged copy is what is packaged. make ci's build stage
+# (scripts/pipeline/build-once.sh) stages the binary its test archive built, the same way.
 #
 # CARGO_TARGET_DIR, when set, is where the build is read from (default api/target).
 set -eu

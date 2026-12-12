@@ -227,7 +227,7 @@ def scan_files(root: Path) -> list[Path]:
     script and its fixtures are not."""
     found: list[Path] = []
     found += sorted((root / ".github/workflows").glob("*.yml"))
-    for name in ("Makefile", "docker/Dockerfile"):
+    for name in ("Makefile", "docker/Dockerfile", "docker/builder.Dockerfile"):
         found.append(root / name)
     for pattern in ("*.sh", "*.ps1", "*.py"):
         found += sorted((root / "scripts").glob(pattern))
