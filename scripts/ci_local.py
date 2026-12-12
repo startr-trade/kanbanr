@@ -42,6 +42,15 @@ PWSH = "mcr.microsoft.com/powershell:lts-7.4-ubuntu-22.04"
 
 LOCAL = "local"
 
+# make ci's build stage (MNT-027): the builder image's folder, beside the tree, holds the target
+# folder, the registry and the stage's output (the test archive, build.log, the refused log).
+BUILDER = TREE.parent / "builder"
+BUILD_TARGET = "x86_64-unknown-linux-gnu"
+ARCHIVE = BUILDER / "out" / "tests.tar.zst"
+# After the build stage every step runs under scripts/pipeline/refuse-compile.sh; each compile of a
+# workspace package it refused is one line here, `<step>\t<package>`.
+REFUSED_LOG = BUILDER / "out" / "refused.tsv"
+
 # Each run of a step in KEEP leaves its full output and JUnit report here, one folder a run, never
 # pruned: the raw data a test's durations are read from (MNT-010; FTR-058 captures them).
 RUNS = TREE.parent / "runs"
@@ -426,6 +435,29 @@ def sh(cmd: list[str] | str, cwd: Path, env: dict[str, str] | None = None,
         out += (f"\nkilled: the step reached make ci's memory cap ({cmd[5]}; "
                 "set KANBANR_CI_MEMORY_MAX to change it)\n")
     return proc.returncode == 0, out
+
+
+# Whether the build stage has run: from then on every step runs under the refusal (MNT-027).
+build_stage_done = False
+
+
+def refusal_env(label: str) -> dict[str, str]:
+    """The step's name for the refusal's log once the build stage has run, else nothing."""
+    return {"KANBANR_GATE_STEP": label} if build_stage_done else {}
+
+
+def refused_compiles(log: Path) -> list[str]:
+    """One `compile after the build stage: <step>: <package>` per line of the refused log; none
+    when there is no log."""
+    if not log.is_file():
+        return []
+    found = []
+    for line in log.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        step, _, package = line.partition("\t")
+        found.append(f"compile after the build stage: {step}: {package}")
+    return found
 
 
 def keep_run(output: str, junit: Path, head: str, now: datetime, runs: Path = RUNS,

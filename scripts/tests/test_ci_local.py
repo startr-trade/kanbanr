@@ -564,6 +564,66 @@ class TestScript(unittest.TestCase):
         self.assertEqual(self.logged(), [self.VERSION, self.DOCTESTS])
 
 
+@unittest.skipIf(os.name == "nt", "the build-stage scripts are POSIX sh and run on Linux only")
+class BuildOnce(unittest.TestCase):
+    """MNT-027: after make ci's build stage nothing compiles again, and the image carries the tested binary."""
+
+    PIPELINE = ci_local.ROOT / "scripts" / "pipeline"
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+
+    def stub(self, name: str, text: str) -> Path:
+        path = self.bin / name
+        path.write_text(text)
+        path.chmod(0o755)
+        return path
+
+    def run_sh(self, *cmd: str, **env: str) -> subprocess.CompletedProcess[str]:
+        environ = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.tmp), **env}
+        return subprocess.run(["sh", *cmd], capture_output=True, text=True, env=environ, timeout=30)
+
+    def test_a_compile_after_the_build_stage_fails_the_step_by_name(self) -> None:
+        rustc = self.stub("rustc", "#!/bin/sh\necho stub-rustc \"$@\"\nexit 0\n")
+        log = self.tmp / "refused.tsv"
+        guard = str(self.PIPELINE / "refuse-compile.sh")
+        r = self.run_sh(guard, str(rustc), "--crate-name", "kanbanr_core", "--edition=2021",
+                        CARGO_PKG_NAME="kanbanr-core", KANBANR_GATE_STEP="ci.yml release-extras: X",
+                        KANBANR_REFUSED_LOG=str(log))
+        self.assertEqual(r.returncode, 101, r.stdout + r.stderr)
+        self.assertIn("ci.yml release-extras: X", r.stderr)
+        self.assertIn("kanbanr-core", r.stderr)
+        self.assertNotIn("stub-rustc", r.stdout)
+        self.assertEqual(log.read_text(), "ci.yml release-extras: X\tkanbanr-core\n")
+        r = self.run_sh(guard, str(rustc), "-vV", KANBANR_REFUSED_LOG=str(log))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("stub-rustc -vV", r.stdout)
+        self.assertEqual(
+            ci_local.refused_compiles(log),
+            ["compile after the build stage: ci.yml release-extras: X: kanbanr-core"],
+        )
+        self.assertEqual(ci_local.refused_compiles(self.tmp / "absent.tsv"), [])
+        with mock.patch.object(ci_local, "build_stage_done", False):
+            self.assertEqual(ci_local.refusal_env("ci.yml release-extras: X"), {})
+        with mock.patch.object(ci_local, "build_stage_done", True):
+            self.assertEqual(ci_local.refusal_env("ci.yml release-extras: X"),
+                             {"KANBANR_GATE_STEP": "ci.yml release-extras: X"})
+        # A container build under the guard is refused and logged the same way, before docker is asked.
+        docker_log = self.tmp / "docker.log"
+        self.stub("docker", f"#!/bin/sh\necho \"$*\" >> {docker_log}\nexit 0\n")
+        log.write_text("")
+        r = self.run_sh(str(self.PIPELINE / "builder.sh"), "gate", KANBANR_REFUSED_LOG=str(log),
+                        KANBANR_GATE_STEP="deploy.yml kind: Y")
+        self.assertEqual(r.returncode, 101, r.stdout + r.stderr)
+        self.assertIn("builder.sh: deploy.yml kind: Y started a build after make ci's build stage (MNT-027)", r.stderr)
+        self.assertEqual(log.read_text(), "deploy.yml kind: Y\tbuilder.sh (container build)\n")
+        self.assertFalse(docker_log.exists())
+
+
 class KeptRuns(unittest.TestCase):
     """MNT-010 R-6: make ci keeps the Test step's full output and its JUnit report, one folder a run."""
 
