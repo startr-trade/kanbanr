@@ -26,9 +26,11 @@ CI = WORKFLOWS / "ci.yml"
 RELEASE = WORKFLOWS / "release.yml"
 DEPS = WORKFLOWS / "deps.yml"
 TRIVY = WORKFLOWS / "trivy.yml"
+DEPLOY = WORKFLOWS / "deploy.yml"
 TOOLCHAIN_FILE = ROOT / "rust-toolchain.toml"
 WORKSPACE_MANIFEST = ROOT / "api" / "Cargo.toml"
 DOCKERFILE = ROOT / "docker" / "Dockerfile"
+BUILDER_DOCKERFILE = ROOT / "docker" / "builder.Dockerfile"
 MAKEFILE = ROOT / "Makefile"
 NEXTEST = ROOT / "api" / ".config" / "nextest.toml"
 JUNIT = "api/target/nextest/default/junit.xml"
@@ -184,7 +186,7 @@ def rust_version() -> str:
 
 
 def compiling_workflows() -> list[Path]:
-    return [CI, RELEASE, DEPS]
+    return [CI, RELEASE, DEPS, DEPLOY]
 
 
 class Toolchain(unittest.TestCase):
@@ -205,11 +207,21 @@ class Toolchain(unittest.TestCase):
                                      f"{path.name} job {name!r}: dtolnay/rust-toolchain names "
                                      f"{got!r}, not {want!r}")
         self.assertGreater(seen, 0, "no workflow sets up the Rust toolchain")
-        bases = re.findall(r"(?im)^FROM\s+rust:(\S+)", DOCKERFILE.read_text())
-        self.assertTrue(bases, "docker/Dockerfile has no `FROM rust:` stage")
-        for tag in bases:
-            self.assertEqual(tag.split("-", 1)[0], pinned,
-                             f"docker/Dockerfile builds on rust:{tag}, not the pinned {pinned}")
+        # The builder image names the pinned toolchain; the release image compiles nothing (MNT-027).
+        builder = BUILDER_DOCKERFILE.read_text()
+        bases = re.findall(r"(?im)^FROM\s+rust:(\S+)", builder)
+        self.assertEqual(len(bases), 1, "docker/builder.Dockerfile should have one `FROM rust:`")
+        self.assertTrue(bases[0].startswith(f"{pinned}-"),
+                        f"docker/builder.Dockerfile builds on rust:{bases[0]}, not the pinned {pinned}")
+        self.assertTrue(bases[0].endswith("-trixie"),
+                        f"docker/builder.Dockerfile builds on rust:{bases[0]}, not the runtime's suite (trixie)")
+        image = DOCKERFILE.read_text()
+        self.assertEqual(re.findall(r"(?im)^FROM\s+rust:(\S+)", image), [])
+        self.assertEqual(re.findall(r"(?im)^FROM\s+(\S+)", image)[-1], "debian:trixie-slim")
+        nextest = re.search(r"(?m)^ARG NEXTEST_VERSION=(\S+)", builder)
+        self.assertIsNotNone(nextest, "docker/builder.Dockerfile pins no NEXTEST_VERSION")
+        self.assertIn(f"cargo-nextest@{nextest.group(1)}", CI.read_text(),
+                      "the builder image's nextest is not the one ci.yml installs")
 
 
 class BuildEnvironment(unittest.TestCase):
@@ -1064,6 +1076,70 @@ class BuildOnce(unittest.TestCase):
                   if "CARGO_BIN_EXE_kanbanr" in p.read_text(encoding="utf-8")
                   and "KANBANR_TEST_BIN" not in p.read_text(encoding="utf-8")]
         self.assertEqual(unread, [], "these tests run CARGO_BIN_EXE_kanbanr and ignore the staged binary")
+
+    def test_every_image_build_is_given_the_built_binary(self) -> None:
+        """R-2: every image build is given a binary built and tested before it."""
+        producers = {
+            ("ci.yml", "release-extras"): ("release-x86_64-unknown-linux-gnu", "image-binary.sh context"),
+            ("deploy.yml", "kind"): (None, "stage-binary.sh stage"),
+        }
+        seen = set()
+        for path in (CI, DEPLOY):
+            for name, job in jobs(workflow(path)).items():
+                steps = steps_of(job)
+                for i, s in enumerate(steps):
+                    if not uses(s, "docker/build-push-action"):
+                        continue
+                    where = (path.name, name)
+                    seen.add(where)
+                    with_ = s.get("with") or {}
+                    context = str(with_.get("context", "."))
+                    self.assertNotIn(context, (".", "./"), f"{where}: the image is built from the repository")
+                    self.assertIn(where, producers, f"{where}: an image build make ci does not know")
+                    download, produce = producers[where]
+                    before = steps[:i]
+                    if download:
+                        self.assertTrue(any(uses(b, "actions/download-artifact")
+                                            and (b.get("with") or {}).get("name") == download for b in before),
+                                        f"{where}: no download of {download} before the image build")
+                    # stage-binary.sh writes api/staged; image-binary.sh context names its folder.
+                    self.assertTrue(any(produce in str(b.get("run", ""))
+                                        and (context in str(b.get("run", "")) or context == "api/staged")
+                                        for b in before), f"{where}: nothing before the build produces {context}")
+                    tags = [str(with_.get("tags", ""))] if with_.get("tags") else []
+                    tags += ["kanbanr:scan"] if with_.get("outputs") else []
+                    after = [str(a.get("run", "")) for a in steps[i + 1:]]
+                    self.assertTrue(any("image-binary.sh check" in a and any(tag in a for tag in tags) for a in after),
+                                    f"{where}: no image-binary.sh check of the built image after it")
+        self.assertEqual(seen, set(producers))
+        self.assertIn("release-legs", jobs(workflow(CI))["release-extras"]["needs"])
+        command = ci_local.image_build_command(ci_local.TREE / "api/staged", "x")
+        self.assertTrue(command[-1].endswith("api/staged"), command)
+        for target in ("docker-build", "itest"):
+            body = recipe(target)
+            self.assertFalse([line for line in body if "docker build" in line], f"make {target} runs docker build itself")
+        self.assertTrue(any("scripts/pipeline/build-image.sh" in line for line in recipe("docker-build")))
+        self.assertTrue(any("docker-build" in line for line in recipe("itest")))
+        lib = (ROOT / "deploy" / "tests" / "lib.sh").read_text()
+        self.assertIn("scripts/pipeline/build-image.sh", lib)
+        self.assertNotRegex(lib, r"docker build\b")
+        compose = yaml.safe_load((ROOT / "docker" / "docker-compose.yml").read_text())
+        self.assertEqual(compose["services"]["kanbanr"]["build"]["context"], "../api/staged")
+        # Nothing but the builder image's own build takes the repository root as the image's context.
+        root_context = re.compile(r"docker build\b[^\n]*-f\s+\S*docker/Dockerfile\b[^\n]*\s\.(\s|$)")
+        tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout
+        found = []
+        for rel in filter(None, tracked.decode().split("\0")):
+            if rel == "docker/builder.Dockerfile" or not rel.endswith((".sh", ".py", ".yml", ".yaml", ".md", ".rs", "Makefile", ".toml")):
+                continue
+            if rel.startswith(("CHANGELOG", "docs/guide/project/changelog", "docs/guide/releases/")):
+                continue
+            path = ROOT / rel
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            found += [f"{rel}:{n}" for n, line in enumerate(text.splitlines(), 1) if root_context.search(line)]
+        self.assertEqual(found, [], "an image built from the repository root, which compiles the binary again")
 
     def test_the_dockerfile_runs_no_compiler(self) -> None:
         """R-2: the image is given the binary already built and tested; its build compiles nothing."""

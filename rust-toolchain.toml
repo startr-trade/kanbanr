@@ -1,5 +1,5 @@
-# Pin the toolchain so the maintainer, the Docker build and CI compile with the same rustc.
-# Bump deliberately (a chore item), not by drifting: `docker/Dockerfile` pins the same version.
+# Pin the toolchain so the maintainer, the builder image and CI compile with the same rustc.
+# Bump deliberately (a chore item), not by drifting: `docker/builder.Dockerfile` pins the same version.
 [toolchain]
 channel = "1.99.0"
 components = ["rustfmt", "clippy"]

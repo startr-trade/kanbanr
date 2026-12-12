@@ -6,7 +6,7 @@
 //!
 //! `#[ignore]`d because it needs Docker and a built image tagged `kanbanr:itest`:
 //!     make itest
-//!     # or: docker build -f docker/Dockerfile -t kanbanr:itest . && cargo test -p kanbanr-cli -- --ignored
+//!     # or: scripts/pipeline/build-image.sh kanbanr:itest && cargo test -p kanbanr-cli -- --ignored
 //!
 //! It drives the `docker` CLI directly (no test-container crate, MNT-004). The image is
 //! `KANBANR_ITEST_IMAGE`, or `kanbanr:itest`; the container's port is published on loopback only.

@@ -887,11 +887,12 @@ jobs:
 
   # ---- The release legs (MNT-024 R-4): each published target built once, tested as built ------
   # A release pull request (or a dispatch with release_legs) builds the five targets the release
-  # publishes, in the release profile, each on a runner of its own system and silicon. The CLI's
-  # build is staged before the tests are built, since building the workspace's tests relinks
-  # target/<target>/release/kanbanr; the tests run the staged copy (KANBANR_TEST_BIN), the check
-  # proves nothing replaced it, and the staged copy is what is packaged: the shipped binary is the
-  # tested one.
+  # publishes, in the release profile, each on a runner of its own system and silicon. The ship
+  # build and the test build resolve one feature set and the Test step carries the same stamp, so
+  # the test build reuses the CLI's units and no longer relinks target/<target>/release/kanbanr
+  # (MNT-027). The CLI's build is staged, the read-only checks and the tests run the staged copy
+  # (KANBANR_TEST_BIN), the check proves nothing replaced it, and the staged copy is what is
+  # packaged: the shipped binary is the tested one.
   release-legs:
     name: release leg (${{ matrix.target }})
     needs: lookup
@@ -982,13 +983,17 @@ jobs:
           KANBANR_GIT_SHA: ${{ needs.lookup.outputs.commit }}
         run: cargo build --locked --release -p kanbanr-cli --target ${{ matrix.target }}
 
+      - name: Stage the binary
+        shell: bash
+        run: ../scripts/pipeline/stage-binary.sh stage ${{ matrix.target }}
+
       - name: The binary names the commit it was built from
         shell: bash
         env:
           COMMIT: ${{ needs.lookup.outputs.commit }}
         run: |
           set -eu
-          bin="target/${{ matrix.target }}/release/kanbanr"
+          bin="staged/kanbanr"
           [ -f "$bin" ] || bin="$bin.exe"
           v="$("$bin" --version)"
           echo "$v"
@@ -1004,11 +1009,10 @@ jobs:
       # script's text is not in the binary raw (FEAT-084/R-5).
       - name: Check the monitor is embedded, and compressed
         shell: bash
-        run: ../scripts/check-embedded-monitor.sh "target/${{ matrix.target }}/release/kanbanr" ../web/dist
-
-      - name: Stage the binary
-        shell: bash
-        run: ../scripts/pipeline/stage-binary.sh stage ${{ matrix.target }}
+        run: |
+          bin="staged/kanbanr"
+          [ -f "$bin" ] || bin="$bin.exe"
+          ../scripts/check-embedded-monitor.sh "$bin" ../web/dist
 
       # Every test that runs the program runs the staged copy. A Windows path for Windows.
       - name: Test the staged binary
@@ -1075,7 +1079,8 @@ jobs:
   # once, loaded, checked and scanned here, and kept as an OCI archive the tag pushes unchanged.
   release-extras:
     name: release extras
-    needs: lookup
+    # The image is given the Linux x86_64 release leg's tested binary (MNT-027).
+    needs: [lookup, release-legs]
     if: needs.lookup.outputs.hit != 'true' && needs.lookup.outputs.mode == 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -1143,25 +1148,28 @@ jobs:
       # attestations (MNT-004). The tag pushes that archive whole; the checks and the scan below
       # read a load of the same archive, so what is checked is what ships.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      # The build context has no .git, so the commit and its date are handed in (FEAT-144).
-      - name: The commit and its date, for the image's --version
-        id: stamp
-        run: echo "date=$(git log -1 --format=%cd --date=short)" >> "$GITHUB_OUTPUT"
+      # The image runs no compiler (MNT-027): its context is the x86_64 Linux release leg's staged
+      # binary, built on ubuntu-22.04 (glibc 2.35), so it starts on trixie (2.41). It carries its
+      # own stamp: --version names the commit it was built from.
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-x86_64-unknown-linux-gnu
+          path: image-binary
+      - name: The image is given the Linux release leg's tested binary
+        run: scripts/pipeline/image-binary.sh context image-binary image-context
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
+          context: image-context
           file: docker/Dockerfile
           outputs: type=oci,dest=image.oci.tar,name=kanbanr:release
           sbom: true
           provenance: mode=max
-          # The cooked dependency layer is reused across releases, but the package layer is not:
+          # The base layers are reused across releases, but the package layer is not:
           # KANBANR_APT_REFRESH changes on every run and re-run (MNT-006, DEF-118).
           cache-from: type=gha,scope=image
           cache-to: type=gha,scope=image,mode=max
           build-args: |
-            KANBANR_GIT_SHA=${{ needs.lookup.outputs.commit }}
-            KANBANR_BUILD_DATE=${{ steps.stamp.outputs.date }}
             KANBANR_APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
 
       # The archive's image, loaded for the checks and the scan (its attestation manifests are not
@@ -1173,6 +1181,10 @@ jobs:
           [ -n "$loaded" ] || { echo "::error::image.oci.tar loaded no image" >&2; exit 1; }
           docker tag "$loaded" kanbanr:scan
           echo "loaded $loaded as kanbanr:scan"
+
+      # By digest, before the checks and the scan: the image ships the binary the release leg tested.
+      - name: The image's binary is the tested binary
+        run: scripts/pipeline/image-binary.sh check kanbanr:scan "$(cat image-context/kanbanr.sha256)"
 
       # A binary that cannot say which build it is, or lacks the skill the archives carry, is not shipped.
       - name: The image's kanbanr is the released program (its commit, date and skill)

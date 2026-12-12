@@ -145,7 +145,10 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "Check the monitor bundle": LOCAL,
             "Stage the installers beside the binaries": LOCAL,
             "Build the SBOMs": LOCAL,
-            "The commit and its date, for the image's --version": "feeds the image build; checked below with the same values",
+            "The image is given the Linux release leg's tested binary": (
+                "unpacks the release leg's uploaded archive; make ci gives its image the build stage's staged binary"),
+            "The image's binary is the tested binary": (
+                "checks the image the release run builds; make ci checks its own image's binary the same way"),
             "Load the image from its archive": "loads the archive the release run's build writes; make ci checks the image it builds below",
             "The image's kanbanr is the released program (its commit, date and skill)": "checks the image the release run builds; run below on the image make ci builds",
             "The image reports a serving monitor healthy": "checks the image the release run builds; run below on the image make ci builds",
@@ -324,6 +327,12 @@ PLAN: dict[str, dict[str, dict[str, str]]] = {
             "The compose file validates in both modes": LOCAL,
         },
         "kind": {
+            "Install build deps (Linux)": "installs system packages on the runner; the local toolchain builds the same code",
+            # The image stage built kanbanr:e2e from the staged binary and checked it (MNT-027).
+            "Build the web monitor": BUILT,
+            "Build the CLI": BUILT,
+            "Stage the binary": BUILT,
+            "The image's binary is the built binary": BUILT,
             "Install kind and kubectl": "installs tools on the runner; make ci uses this machine's kind and kubectl",
             "The hosted site shows a pushed board change within one interval": LOCAL,
             "Mode (b) of the compose file serves a local board read-only": LOCAL,
