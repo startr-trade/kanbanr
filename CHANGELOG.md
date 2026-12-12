@@ -14,6 +14,10 @@ All notable changes to kanbanr are documented here. The format follows
 
 - The pinned Rust toolchain is 1.99.0 in `rust-toolchain.toml`, every workflow and the container builder image; the declared minimum stays 1.89 (MNT-026).
 
+### Fixed
+
+- A build whose only untracked paths are cargo target folders is no longer stamped `-dirty`: the build stamp recognises build output by its `CACHEDIR.TAG`, wherever the folder sits (DEF-138).
+
 ### Security
 
 - Dependencies raised past advisories published since v0.8.0: `serde_json` 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0659), `dompurify` 3.5.1, and `react-router` and `react-router-dom` 7.18.7 in the monitor; `cargo deny`, `cargo audit` and `npm audit --omit=dev` report no finding (MNT-025).
