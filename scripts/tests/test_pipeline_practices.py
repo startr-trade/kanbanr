@@ -1166,5 +1166,22 @@ class BuildOnce(unittest.TestCase):
         self.assertTrue(healths, "docker/builder.Dockerfile must carry a HEALTHCHECK line")
 
 
+class MacosBuildDeps(unittest.TestCase):
+    """DEF-145 R-2: a macOS step installs cmake only where the runner has none. An upgrade of the
+    runner's cmake compiles it from source on Intel macOS and used half the leg's time limit."""
+
+    def test_cmake_is_installed_only_where_missing(self):
+        found = 0
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            for n, line in enumerate(path.read_text().splitlines(), 1):
+                if line.lstrip().startswith("#") or "brew install cmake" not in line:
+                    continue
+                found += 1
+                before = line.split("brew install cmake")[0]
+                self.assertRegex(before, r"command -v cmake\b.*\|\|\s*$",
+                                 f"{path.name}:{n}: check for cmake before installing it")
+        self.assertGreaterEqual(found, 2, "the macOS steps of ci.yml install cmake where it is missing")
+
+
 if __name__ == "__main__":
     unittest.main()
