@@ -1472,7 +1472,8 @@ mod tests {
         } else {
             BUDGET_MS
         };
-        #[cfg(not(debug_assertions))]
+        // The budget was measured on Linux; other systems print their time above and assert nothing (DEF-144).
+        #[cfg(all(not(debug_assertions), target_os = "linux"))]
         assert!(
             median <= budget,
             "median {median:.1} ms over the {budget} ms budget (load {load1})"
@@ -1564,7 +1565,7 @@ mod tests {
         } else {
             CRLF_BUDGET_MS
         };
-        #[cfg(not(debug_assertions))]
+        #[cfg(all(not(debug_assertions), target_os = "linux"))]
         assert!(
             median <= budget,
             "median {median:.1} ms over the {budget} ms budget (load {load1})"
@@ -1600,7 +1601,7 @@ mod tests {
         us.sort_by(f64::total_cmp);
         let median = us[500];
         println!("FTR-003 R-10: view ID median {median:.1} us of 1000");
-        #[cfg(not(debug_assertions))]
+        #[cfg(all(not(debug_assertions), target_os = "linux"))]
         assert!(median < 100.0, "median {median:.1} us");
     }
 }
