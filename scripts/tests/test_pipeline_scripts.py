@@ -271,6 +271,23 @@ class Promote(unittest.TestCase):
         self.assertEqual(promote.verify(marker, folder),
                          ["extra.tar.gz: downloaded, but the verified run's marker does not list it"])
 
+    def test_the_release_workflow_command_lines_parse(self) -> None:
+        """DEF-147: the tag run calls the script with --version between the command and the folder."""
+        release = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "release.yml"
+        calls = [line.split("run:", 1)[1].strip()
+                 for line in release.read_text(encoding="utf-8").splitlines()
+                 if "run:" in line and "scripts/pipeline/promote.py" in line]
+        self.assertEqual(len(calls), 2, calls)
+        parsed = []
+        for call in calls:
+            words = shlex.split(call.replace('"$VERSION"', "0.9.2"))
+            at = next(i for i, w in enumerate(words) if w.endswith("promote.py"))
+            parsed.append(promote.parser().parse_intermixed_args(words[at + 1:]))
+        self.assertEqual(parsed[0].command, "find")
+        self.assertEqual(parsed[1].command, "verify")
+        self.assertEqual(parsed[1].folder, Path("staged"))
+        self.assertEqual(parsed[1].version, "0.9.2")
+
 
 class StageBinary(unittest.TestCase):
     """R-4: the packaged binary is the one the tests ran."""

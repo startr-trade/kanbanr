@@ -76,12 +76,18 @@ def verify(marker: Marker, folder: Path) -> list[str]:
     return wrong
 
 
-def main(argv: list[str] | None = None) -> int:
+def parser() -> argparse.ArgumentParser:
+    """The command line: `find` or `verify`, the folder `verify` reads, and `--version`."""
     args = argparse.ArgumentParser()
     args.add_argument("command", choices=["find", "verify"])
     args.add_argument("folder", nargs="?", type=Path)
     args.add_argument("--version", default=None)
-    opts = args.parse_args(argv)
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    # Intermixed: the release workflow puts --version between the command and the folder (DEF-147).
+    opts = parser().parse_intermixed_args(argv)
     repo, sha = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
     try:
         marker = find(Gh(), repo, sha, opts.version)
