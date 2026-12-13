@@ -6,6 +6,14 @@ All notable changes to kanbanr are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-13
+
+v0.9.0 and v0.9.1 were tagged but not published; this is the first published release of the 0.9 line and includes everything listed under 0.9.0 and 0.9.1.
+
+### Fixed
+
+- The release run can check the files it downloaded: the promotion script takes its options in any place among its arguments, as the release workflow calls it, and a test parses the workflow's own command lines (DEF-147).
+
 ## [0.9.1] - 2026-12-13
 
 v0.9.0 was tagged but not published. v0.9.1 was tagged and not published either: its release run failed at its file check (fixed in 0.9.2). It includes everything listed under 0.9.0.
@@ -1959,7 +1967,8 @@ reported against it.
 - Optional Docker image and a two-layer test story (Docker-less integration + a testcontainers
   packaging smoke).
 
-[Unreleased]: https://github.com/startr-trade/kanbanr/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/startr-trade/kanbanr/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/startr-trade/kanbanr/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/startr-trade/kanbanr/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/startr-trade/kanbanr/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/startr-trade/kanbanr/compare/v0.7.0...v0.8.0
