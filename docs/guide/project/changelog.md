@@ -6,6 +6,16 @@ All notable changes to kanbanr are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-13
+
+v0.9.0 was tagged but not published; this is the first published release of the 0.9 line and includes everything listed under 0.9.0.
+
+### Fixed
+
+- The release legs no longer fail on macOS and Windows runners on time budgets measured on Linux: the three position budgets are asserted on Linux only, and every system still prints its measurement (DEF-144).
+- The Intel macOS release leg no longer runs out of time: the macOS steps install cmake only where the runner has none, so its cmake is not upgraded from source (DEF-145).
+- A release moved to main without a pull request is verified before its tag: the contributing guide says to start CI on main with the release legs, and the release workflow still refuses a tag whose tree no run verified (DEF-143).
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
@@ -1948,7 +1958,8 @@ reported against it.
 - Optional Docker image and a two-layer test story (Docker-less integration + a testcontainers
   packaging smoke).
 
-[Unreleased]: https://github.com/startr-trade/kanbanr/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/startr-trade/kanbanr/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/startr-trade/kanbanr/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/startr-trade/kanbanr/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/startr-trade/kanbanr/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/startr-trade/kanbanr/compare/v0.6.1...v0.7.0
