@@ -198,8 +198,9 @@ jobs:
 
       - name: Install build deps (macOS)
         if: runner.os == 'macOS'
-        # perl is preinstalled on the macOS runners; we just need cmake.
-        run: brew install cmake
+        # perl and cmake are preinstalled on the macOS runners. Install cmake only where it is
+        # missing: an upgrade compiles it from source on Intel macOS, about 30 minutes (DEF-145).
+        run: command -v cmake >/dev/null || brew install cmake
 
       # On the Windows runners, cmake and Strawberry Perl are preinstalled, and
       # perl is already on PATH (which is what vendored OpenSSL's Configure
@@ -956,7 +957,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y cmake make perl gcc
       - name: Install build deps (macOS)
         if: runner.os == 'macOS'
-        run: brew install cmake
+        # Only where it is missing: an upgrade compiles cmake from source on Intel macOS (DEF-145).
+        run: command -v cmake >/dev/null || brew install cmake
       - name: Verify build deps (Windows)
         if: runner.os == 'Windows'
         run: |
