@@ -6,7 +6,7 @@ All notable changes to kanbanr are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-12-12
+## [0.9.0] - 2026-12-13
 
 ### Added
 
