@@ -322,6 +322,11 @@ beside them, the dependency proofs run, and every file is listed in `SHA256SUMS`
 A release branch must contain main before its pull request runs, so the tree that run tests is
 the tree main will have.
 
+A release that is moved to main without a pull request has no such run: a push to main runs the
+dev-profile checks only. It is verified by starting CI by hand on main with `release_legs` set
+(`gh workflow run ci.yml --ref main -f release_legs=true`), and the tag follows that run. The
+release workflow refuses a tag whose tree no run verified with the release legs.
+
 When that run is green, main is fast-forwarded to the same commit and pushed; the pull request
 closes as merged. Main's protection (`scripts/pipeline/protect-main.sh` prints it) requires the
 `verified` check, a linear history and no force push, for administrators too, so main only ever
