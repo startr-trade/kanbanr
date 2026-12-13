@@ -8,7 +8,7 @@ All notable changes to kanbanr are documented here. The format follows
 
 ## [0.9.1] - 2026-12-13
 
-v0.9.0 was tagged but not published; this is the first published release of the 0.9 line and includes everything listed under 0.9.0.
+v0.9.0 was tagged but not published. v0.9.1 was tagged and not published either: its release run failed at its file check (fixed in 0.9.2). It includes everything listed under 0.9.0.
 
 ### Fixed
 
