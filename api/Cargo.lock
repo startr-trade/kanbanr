@@ -1188,7 +1188,7 @@ dependencies = [
 
 [[package]]
 name = "kanbanr-cli"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "anyhow",
  "chromiumoxide",
@@ -1215,7 +1215,7 @@ dependencies = [
 
 [[package]]
 name = "kanbanr-core"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "ears-classifier",
  "fs2",
@@ -1235,7 +1235,7 @@ dependencies = [
 
 [[package]]
 name = "kanbanr-server"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "anyhow",
  "axum",
