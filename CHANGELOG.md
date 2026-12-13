@@ -14,6 +14,7 @@ v0.9.0 was tagged but not published; this is the first published release of the 
 
 - The release legs no longer fail on macOS and Windows runners on time budgets measured on Linux: the three position budgets are asserted on Linux only, and every system still prints its measurement (DEF-144).
 - The Intel macOS release leg no longer runs out of time: the macOS steps install cmake only where the runner has none, so its cmake is not upgraded from source (DEF-145).
+- The release extras job can load the image it built on the hosted runner: the archive's image is loaded with skopeo, since the runner's docker does not read an OCI archive (DEF-146).
 - A release moved to main without a pull request is verified before its tag: the contributing guide says to start CI on main with the release legs, and the release workflow still refuses a tag whose tree no run verified (DEF-143).
 
 ## [0.9.0] - 2026-12-13

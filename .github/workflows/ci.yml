@@ -1175,14 +1175,14 @@ jobs:
             KANBANR_APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
 
       # The archive's image, loaded for the checks and the scan (its attestation manifests are not
-      # images and are left in the archive).
+      # images and are left in the archive). The runner's docker does not read an OCI archive, so
+      # skopeo loads it (DEF-146).
       - name: Load the image from its archive
         run: |
           set -eu
-          loaded="$(docker load -i image.oci.tar | sed -n 's/^Loaded image[^:]*: //p' | tail -n1)"
-          [ -n "$loaded" ] || { echo "::error::image.oci.tar loaded no image" >&2; exit 1; }
-          docker tag "$loaded" kanbanr:scan
-          echo "loaded $loaded as kanbanr:scan"
+          skopeo copy oci-archive:image.oci.tar docker-daemon:kanbanr:scan
+          docker image inspect kanbanr:scan >/dev/null
+          echo "loaded image.oci.tar as kanbanr:scan"
 
       # By digest, before the checks and the scan: the image ships the binary the release leg tested.
       - name: The image's binary is the tested binary

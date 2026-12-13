@@ -553,6 +553,17 @@ class Release(unittest.TestCase):
                       "the push leaves the image index's attestations behind")
         self.assertEqual(pulled[0]["with"]["run-id"], "${{ needs.tag.outputs.run_id }}")
 
+    def test_the_image_archive_is_loaded_with_skopeo(self) -> None:
+        """DEF-146: the hosted runner's docker does not read an OCI archive; skopeo does."""
+        doc = yaml.safe_load(CI.read_text(encoding="utf-8"))
+        load = step(steps_of(jobs(doc)["release-extras"]), "Load the image from its archive")
+        self.assertIn("skopeo copy oci-archive:image.oci.tar docker-daemon:kanbanr:scan",
+                      load["run"])
+        self.assertNotIn("docker load", load["run"],
+                         "docker load cannot read the OCI archive on the hosted runner")
+        self.assertNotIn("--all", load["run"],
+                         "the attestation manifests stay in the archive; only the image is loaded")
+
     def test_every_cached_image_build_refreshes_the_package_layer_per_run(self) -> None:
         """DEF-118 R-1, R-2: a layer cache must not reuse an earlier release's `apt-get upgrade` layer."""
         builds = [s for path in (CI, RELEASE) for job in jobs(workflow(path)).values()
